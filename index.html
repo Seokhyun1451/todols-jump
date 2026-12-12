@@ -720,7 +720,7 @@
         const px = player.x + 8, py = player.y + 8, pw = player.w - 16, ph = player.h - 10;
         for (const obj of objects) {
           if (obj.dead) continue;
-          if (obj.type === "snail") obj.x -= (40 + stage * 10) * dt;
+          if (obj.type === "snail") obj.x += (40 + stage * 10) * dt;
           else if (obj.type === "crocodile") obj.x -= (50 + stage * 12) * dt;
           const sx = obj.x - camera;
           if (sx < -100 || sx > W + 100) continue;
@@ -1047,7 +1047,7 @@
       if (mode === "ending" || mode === "victory") drawHouse(700, GROUND - 96, 2, true);
     }
     function drawCarrot(x, y, isGold) {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(elapsed * 2.2 + x) * .1); ctx.scale(2, 2);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(elapsed * 2.2 + x) * .1); ctx.scale(1.2, 1.2);
       ctx.fillStyle = isGold ? gold : "#e4a84d"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(-11, -7); ctx.quadraticCurveTo(-16, 5, 0, 20); ctx.quadraticCurveTo(13, 5, 11, -7); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = isGold ? "#83B83F" : "#4D9C52"; ctx.strokeStyle = ink; ctx.lineWidth = 1.8;
@@ -1064,7 +1064,7 @@
       if (obj.spin > 0 && !obj.shellEjected) ctx.rotate((12 - obj.spin) * 1.7);
       ctx.translate(-obj.w / 2, -obj.h);
       if (obj.type === "carrot" || obj.type === "gold") {
-        if (obj.type === "gold") { ctx.beginPath(); ctx.arc(obj.w / 2, obj.h / 2, 49 + Math.sin(elapsed * 9) * 4, 0, Math.PI * 2); ctx.strokeStyle = gold; ctx.lineWidth = 4; ctx.stroke(); }
+        if (obj.type === "gold") { ctx.beginPath(); ctx.arc(obj.w / 2, obj.h / 2, 29 + Math.sin(elapsed * 9) * 2.4, 0, Math.PI * 2); ctx.strokeStyle = gold; ctx.lineWidth = 4; ctx.stroke(); }
         drawCarrot(obj.w / 2, obj.h / 2 - 4, obj.type === "gold");
       } else if (obj.type === "rock") {
         ctx.fillStyle = "#8798AA"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
