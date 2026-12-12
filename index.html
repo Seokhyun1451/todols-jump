@@ -382,7 +382,10 @@
       }
       updateFullscreenButton();
     }
-    ui.orientation.addEventListener("click", requestLandscape);
+    ui.orientation.addEventListener("click", () => {
+      requestLandscape();
+      ui.orientation.blur();
+    });
     ui.fullscreen.addEventListener("click", toggleFullscreen);
     ui.install.addEventListener("click", async () => {
       const prompt = installPrompt;
@@ -768,7 +771,10 @@
     ui.retryStage.addEventListener("click", restartCurrentStage);
     ui.leaderboard.addEventListener("click", showLeaderboard);
     ui.pause.addEventListener("click", togglePause);
-    ui.mute.addEventListener("click", toggleMute);
+    ui.mute.addEventListener("click", () => {
+      toggleMute();
+      ui.mute.blur();
+    });
     ui.scoreForm.addEventListener("submit", event => {
       event.preventDefault();
       if (!ui.scoreName.reportValidity()) return;
