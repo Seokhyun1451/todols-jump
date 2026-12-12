@@ -134,13 +134,15 @@
       difficulty: [...document.querySelectorAll(".difficulty")]
     };
     const levels = [
-      { id: "easy", label: "쉬움", lives: 100, speed: 76, multiplier: 1 },
-      { id: "normal", label: "보통", lives: 8, speed: 76, multiplier: 1.25 },
-      { id: "hard", label: "어려움", lives: 6, speed: 76, multiplier: 1.5 }
+      { id: "easy", label: "쉬움", lives: 100, speed: 152, multiplier: 1 },
+      { id: "normal", label: "보통", lives: 8, speed: 152, multiplier: 1.25 },
+      { id: "hard", label: "어려움", lives: 6, speed: 152, multiplier: 1.5 }
     ];
     const stageNames = ["동네 놀이터", "정겨운 마을", "활기찬 도시"];
     const distanceGoal = 3000;
-    const finishFlagWorldX = distanceGoal + 240;
+    const homeWorldX = distanceGoal + 240;
+    const homeArrivalWorldX = homeWorldX - 105;
+    const finishFlagWorldX = homeWorldX;
     const finishFlagPoleTop = 90;
     const finishFlagBannerTop = 118;
     const finishFlagWidth = 102;
@@ -232,7 +234,7 @@
       const random = rnd(2026 + stage * 867 + Math.floor(Math.random() * 999));
       let x = 520;
       while (x < distanceGoal + 900) {
-        x += 250 + random() * 270;
+        x += 330 + random() * 230;
         const encounter = random();
         if (encounter < .1) {
           objects.push({ type: "crocodile", x, y: GROUND - 70, w: 116, h: 70, dead: false, spin: 0 });
@@ -241,7 +243,9 @@
         } else {
           const roll = random();
           const type = roll < .35 ? "bush" : roll < .66 ? "rock" : "tree";
-          const size = type === "tree" ? 1 : .72 + random() * .28;
+          const size = type === "tree"
+            ? (random() < .45 ? .78 + random() * .22 : 1.12 + random() * .43)
+            : .72 + random() * .28;
           objects.push({ type, x, y: GROUND - (type === "tree" ? 102 : type === "rock" ? 39 : 38) * size,
             w: (type === "tree" ? 70 : type === "rock" ? 48 : 56) * size,
             h: (type === "tree" ? 102 : type === "rock" ? 39 : 38) * size, size, dead: false, spin: 0 });
@@ -276,7 +280,7 @@
       if (mode === "title") { startAudio(); resetGame(); return; }
       if (mode === "paused") return;
       if (mode !== "playing" || !player || !player.onGround) return;
-      player.vy = -520; player.onGround = false; player.jumpTime = 0; jumpHeld = true;
+      player.vy = -720; player.onGround = false; player.jumpTime = 0; jumpHeld = true;
       sfx("jump");
     }
     function togglePause() {
@@ -350,7 +354,14 @@
       score += bonus; saveHighScore(); clearTimer = 2.5;
       sfx("clear"); announce("스테이지 " + (stage + 1) + " 클리어. 보너스 " + bonus + "점.");
     }
-    function touchesFinishFlag() {
+    function touchesStageExit() {
+      if (stage === 2) {
+        const houseX = homeWorldX - camera;
+        const doorLeft = houseX + 78, doorRight = houseX + 124;
+        const playerLeft = player.x + 8, playerRight = player.x + player.w - 8;
+        const playerBottom = player.y + player.h - 10;
+        return playerLeft < doorRight && playerRight > doorLeft && playerBottom >= GROUND - 10;
+      }
       const flagX = finishFlagWorldX - camera;
       const playerLeft = player.x + 8, playerRight = player.x + player.w - 8;
       const playerTop = player.y - 32, playerBottom = player.y + player.h - 10;
@@ -369,7 +380,8 @@
       for (const popup of scorePopups) { popup.y -= 38 * dt; popup.life -= dt; }
       if (mode === "playing") {
         const speed = difficulty.speed * difficulty.multiplier * (1 + stage * .08);
-        distance = Math.min(finishFlagWorldX, distance + speed * dt);
+        const travelLimit = stage === 2 ? homeArrivalWorldX : finishFlagWorldX;
+        distance = Math.min(travelLimit, distance + speed * dt);
         camera = distance;
         if (invincible > 0) invincible = Math.max(0, invincible - dt);
         if (goldTime > 0) { goldTime = Math.max(0, goldTime - dt); invincible = Math.max(invincible, goldTime); }
@@ -378,8 +390,8 @@
         player.run += dt * (player.onGround ? 10 : 4);
         if (!player.onGround) {
           player.jumpTime += dt;
-          const holdAssist = jumpHeld && player.vy < 0 && player.jumpTime < .42 ? 900 : 0;
-          player.vy += (1150 - holdAssist) * dt;
+          const holdAssist = jumpHeld && player.vy < 0 && player.jumpTime < .38 ? 350 : 0;
+          player.vy += (1050 - holdAssist) * dt;
           player.y += player.vy * dt;
           if (player.y + player.h >= GROUND) {
             player.y = GROUND - player.h; player.vy = 0; player.onGround = true; player.squash = .1;
@@ -424,7 +436,7 @@
             } else hitPlayer();
           }
         }
-        if (touchesFinishFlag()) clearStage();
+        if (mode === "playing" && touchesStageExit()) clearStage();
       } else if (mode === "clearing") {
         clearTimer -= dt;
         if (clearTimer <= 0) {
@@ -489,8 +501,21 @@
       ctx.beginPath(); ctx.moveTo(0, 48); ctx.lineTo(0, 0); ctx.lineTo(50, -38); ctx.lineTo(100, 0); ctx.lineTo(100, 48); ctx.closePath();
       ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(-8, 1); ctx.lineTo(50, -46); ctx.lineTo(108, 1); ctx.lineWidth = 7; ctx.stroke();
+      for (let i = 0; i < 5; i++) {
+        const rx = 8 + i * 18;
+        const ry = rx <= 50 ? 1 - (rx + 8) * 47 / 58 : -46 + (rx - 50) * 47 / 58;
+        line(rx, ry, rx + 10, ry - 8, 1.5, "#777168");
+      }
+      ctx.fillStyle = "#b8b2a7"; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+      ctx.fillRect(75, -37, 12, 24); ctx.strokeRect(75, -37, 12, 24);
+      if (!city) {
+        for (let sy = 32; sy < 47; sy += 8) line(5, sy, 95, sy, 1.2, "#c8c2b8");
+      }
       roundedRect(39, 15, 23, 33, 2, "#d4cfc4", ink, 3);
       roundedRect(12, 10, 18, 18, 2, "#fffdf7", ink, 3); roundedRect(70, 10, 18, 18, 2, "#fffdf7", ink, 3);
+      line(21, 10, 21, 28, 1.5, "#777168"); line(12, 19, 30, 19, 1.5, "#777168");
+      line(79, 10, 79, 28, 1.5, "#777168"); line(70, 19, 88, 19, 1.5, "#777168");
+      ctx.beginPath(); ctx.arc(56, 32, 1.8, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
       if (city) { ctx.fillStyle = ink; ctx.font = "bold 12px Georgia"; ctx.fillText("HOME", 44, 11); }
       ctx.restore();
     }
@@ -499,58 +524,116 @@
       const far = camera * .18, mid = camera * .42, near = camera * .78;
       drawCloud(((100 - far * .4) % 1150 + 1150) % 1150 - 100, 95, 1);
       drawCloud(((670 - far * .3) % 1250 + 1250) % 1250 - 140, 135, .72);
-      drawHill(-180 - far % 700, 345, 560, 110, "#e9e5dc");
-      drawHill(300 - far % 800, 345, 680, 145, "#e4dfd5");
+      drawHill(-260 - far % 720, 367, 610, 116, "#eae6dd");
+      drawHill(230 - far % 820, 371, 700, 144, "#e3ded4");
+      drawHill(650 - far % 930, 378, 630, 104, "#e9e5dc");
       if (stage === 0) {
-        // Distant playground silhouettes.
+        const base = GROUND;
+        for (let i = -1; i < 7; i++) {
+          const x = i * 190 - far % 190;
+          const crownY = base - 82 - (i % 2) * 12;
+          ctx.fillStyle = "#8b857b"; ctx.strokeStyle = ink; ctx.lineWidth = 2.5;
+          ctx.fillRect(x + 24, base - 62, 9, 62); ctx.strokeRect(x + 24, base - 62, 9, 62);
+          line(x + 28, base - 44, x + 12, base - 65, 3, "#8b857b");
+          line(x + 29, base - 49, x + 49, base - 70, 3, "#8b857b");
+          ctx.fillStyle = "#d5d0c6";
+          ctx.beginPath(); ctx.ellipse(x + 29, crownY, 43, 47, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(x + 7, crownY + 9, 25, 30, -.15, 0, Math.PI * 2);
+          ctx.ellipse(x + 51, crownY + 8, 26, 31, .12, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          line(x + 7, crownY - 5, x + 18, crownY - 14, 1.5, "#fffdf7");
+        }
         for (let i = -1; i < 5; i++) {
           const x = i * 285 - mid % 285;
-          line(x + 170, 260, x + 170, 338, 5); line(x + 220, 260, x + 220, 338, 5); line(x + 170, 260, x + 220, 260, 5);
-          line(x + 183, 274, x + 190, 310, 3); line(x + 207, 274, x + 200, 310, 3);
-          line(x + 330, 330, x + 390, 330, 6); line(x + 360, 326, x + 360, 292, 5);
-          line(x + 360, 292, x + 405, 292, 5); line(x + 405, 292, x + 405, 330, 5);
-          line(x + 12, 330, x + 92, 330, 5);
-          ctx.beginPath(); ctx.moveTo(x + 48, 330); ctx.lineTo(x + 38, 342); ctx.lineTo(x + 58, 342); ctx.closePath();
+          line(x + 170, 260, x + 170, base, 5); line(x + 220, 260, x + 220, base, 5); line(x + 170, 260, x + 220, 260, 5);
+          line(x + 183, 274, x + 188, base - 100, 3); line(x + 207, 274, x + 202, base - 100, 3);
+          line(x + 182, base - 100, x + 208, base - 100, 5);
+          line(x + 330, base - 146, x + 390, base - 146, 6); line(x + 360, base - 146, x + 360, base - 181, 5);
+          line(x + 360, base - 181, x + 405, base - 181, 5); line(x + 405, base - 181, x + 405, base, 5);
+          line(x + 12, base - 24, x + 92, base - 24, 5);
+          ctx.beginPath(); ctx.moveTo(x + 48, base - 24); ctx.lineTo(x + 38, base); ctx.lineTo(x + 58, base); ctx.closePath();
           ctx.fillStyle = "#d6d1c6"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
+          roundedRect(x + 98, base - 31, 46, 31, 3, "#ddd8ce", ink, 2);
+          for (let px = x + 105; px < x + 143; px += 12) line(px, base - 28, px, base - 1, 2, "#777168");
         }
       } else if (stage === 1) {
-        for (let i = -1; i < 5; i++) drawHouse(i * 245 - mid % 245, 326, .7, false);
+        for (let i = -1; i < 5; i++) drawHouse(i * 245 - mid % 245, GROUND - 48 * .7, .7, false);
+        const wallY = GROUND - 32;
+        for (let i = -1; i < 7; i++) {
+          const x = i * 150 - near % 150;
+          ctx.fillStyle = "#cec8bd"; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+          ctx.fillRect(x, wallY, 150, 32); ctx.strokeRect(x, wallY, 150, 32);
+          line(x, wallY + 16, x + 150, wallY + 16, 1.5, "#99938a");
+          for (let bx = x + 24; bx < x + 150; bx += 48) {
+            line(bx, wallY, bx, wallY + 16, 1.5, "#99938a");
+            line(bx - 24, wallY + 16, bx - 24, GROUND, 1.5, "#99938a");
+          }
+        }
         for (let i = -1; i < 6; i++) {
           const x = i * 190 - near % 190;
-          line(x + 55, 260, x + 55, 349, 5);
+          line(x + 55, 260, x + 55, GROUND, 5);
           line(x + 55, 260, x + 76, 260, 4); line(x + 76, 260, x + 76, 269, 3);
           ctx.beginPath(); ctx.arc(x + 76, 274, 7, 0, Math.PI * 2);
           ctx.fillStyle = "#fffdf7"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
-          roundedRect(x + 97, 309, 28, 38, 4, "#e5dfd4", ink, 3);
+          const boxY = GROUND - 45;
+          line(x + 111, boxY + 35, x + 111, GROUND, 3);
+          roundedRect(x + 97, boxY, 28, 35, 4, "#e5dfd4", ink, 3);
+          roundedRect(x + 103, boxY + 8, 16, 3, 1, ink, null);
+          ctx.beginPath(); ctx.arc(x + 120, boxY + 27, 1.5, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
         }
       } else {
         for (let i = -1; i < 7; i++) {
-          const x = i * 172 - mid % 172, height = 100 + ((i + 2) % 3) * 42;
-          ctx.fillStyle = "#e3ded3"; ctx.fillRect(x, 340 - height, 112, height);
-          ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(x, 340 - height, 112, height);
-          for (let wx = x + 14; wx < x + 100; wx += 27)
-            for (let wy = 354 - height; wy < 328; wy += 28) { ctx.fillStyle = paper; ctx.fillRect(wx, wy, 11, 12); ctx.strokeRect(wx, wy, 11, 12); }
+          const x = i * 172 - mid % 172, height = 100 + ((i + 2) % 3) * 42, roof = GROUND - height;
+          ctx.fillStyle = i % 2 ? "#d7d2c8" : "#e3ded3"; ctx.fillRect(x, roof, 112, height);
+          ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(x, roof, 112, height);
+          line(x + 5, roof + 10, x + 107, roof + 10, 2, "#99938a");
+          if (i % 3 === 0) {
+            ctx.fillStyle = "#b8b2a7"; ctx.fillRect(x + 78, roof - 19, 12, 19); ctx.strokeRect(x + 78, roof - 19, 12, 19);
+            line(x + 32, roof - 2, x + 32, roof - 24, 2); line(x + 24, roof - 17, x + 40, roof - 17, 2);
+          }
+          for (let wx = x + 14; wx < x + 100; wx += 27) {
+            for (let wy = roof + 25; wy < GROUND - 18; wy += 28) {
+              ctx.fillStyle = (Math.floor(wx + wy) % 3 === 0) ? "#c2bcb2" : paper;
+              ctx.fillRect(wx, wy, 15, 17); ctx.strokeStyle = "#777168"; ctx.lineWidth = 1.5; ctx.strokeRect(wx, wy, 15, 17);
+              line(wx + 7.5, wy, wx + 7.5, wy + 17, 1, "#99938a");
+            }
+          }
         }
         for (let i = -1; i < 4; i++) {
           const x = i * 330 - near % 330;
-          ctx.fillStyle = "#c8c2b8"; ctx.fillRect(x + 40, 350, 28, 88); ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(x + 40, 350, 28, 88);
-          line(x - 80, 350, x + 140, 350, 8);
-          if (i % 2 === 0) { line(x + 255, 305, x + 255, 345, 4); roundedRect(x + 246, 317, 18, 28, 3, "#e5dfd4", ink, 3); }
-        }
-        for (let i = -1; i < 8; i++) {
-          const x = i * 80 - near % 80;
-          line(x, 397, x + 42, 397, 3); line(x, 409, x + 42, 409, 3); line(x, 421, x + 42, 421, 3);
+          ctx.fillStyle = "#c8c2b8"; ctx.fillRect(x + 40, 350, 28, GROUND - 350); ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(x + 40, 350, 28, GROUND - 350);
+          line(x + 33, 368, x + 75, 368, 3, "#99938a");
+          ctx.fillStyle = "#d6d1c6"; ctx.fillRect(x - 80, 342, 220, 8); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(x - 80, 342, 220, 8);
+          line(x - 70, 355, x + 130, 355, 1.5, "#777168");
+          if (i % 2 === 0) {
+            line(x + 255, 282, x + 255, GROUND, 4);
+            roundedRect(x + 246, 291, 18, 43, 3, "#d4cfc4", ink, 3);
+            ctx.fillStyle = "#777168"; ctx.beginPath(); ctx.arc(x + 255, 300, 3, 0, Math.PI * 2); ctx.arc(x + 255, 312, 3, 0, Math.PI * 2); ctx.arc(x + 255, 324, 3, 0, Math.PI * 2); ctx.fill();
+          }
         }
       }
-      ctx.fillStyle = "#d9d3c8"; ctx.fillRect(0, GROUND, W, H - GROUND);
+      ctx.fillStyle = stage === 2 ? "#bdb8ae" : stage === 1 ? "#cec8bd" : "#d9d3c8";
+      ctx.fillRect(0, GROUND, W, H - GROUND);
       ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
-      for (let i = -1; i < 15; i++) {
-        const x = i * 86 - near % 86;
-        line(x, GROUND + 24, x + 37, GROUND + 24, 2, "#777168");
-        line(x + 14, GROUND + 38, x + 57, GROUND + 38, 2, "#777168");
+      if (stage === 2) {
+        const offset = (camera * 1.1) % 96;
+        for (let i = -1; i < 12; i++) {
+          const x = i * 96 - offset;
+          ctx.fillStyle = "#f4f1ea"; ctx.fillRect(x + 16, GROUND + 13, 42, 30);
+          line(x + 16, GROUND + 43, x + 58, GROUND + 43, 1.5, "#777168");
+        }
+      } else {
+        for (let i = -1; i < 15; i++) {
+          const x = i * 86 - near % 86;
+          line(x, GROUND + 24, x + 37, GROUND + 24, 2, "#777168");
+          line(x + 14, GROUND + 38, x + 57, GROUND + 38, 2, "#777168");
+        }
       }
-      if ((mode === "playing" || mode === "clearing") && distance >= distanceGoal - 650) {
+      line(0, GROUND + 5, W, GROUND + 5, 1.5, "#aaa49a");
+      if (stage < 2 && (mode === "playing" || mode === "clearing") && distance >= distanceGoal - 650) {
         drawFinishFlag(finishFlagWorldX - camera);
+      }
+      if (stage === 2 && (mode === "playing" || mode === "clearing") && distance >= distanceGoal - 650) {
+        drawHouse(homeWorldX - camera, GROUND - 96, 2, true);
       }
       if (mode === "ending" || mode === "victory") drawHouse(700, GROUND - 96, 2, true);
     }
@@ -581,10 +664,30 @@
         ctx.beginPath(); ctx.arc(obj.w * .28, obj.h * .68, obj.h * .36, Math.PI, 0); ctx.arc(obj.w * .55, obj.h * .53, obj.h * .48, Math.PI, 0); ctx.arc(obj.w * .8, obj.h * .68, obj.h * .34, Math.PI, 0); ctx.lineTo(obj.w, obj.h); ctx.lineTo(0, obj.h); ctx.closePath(); ctx.fill(); ctx.stroke();
         for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(obj.w * (.3 + i * .2), obj.h * .62, 2.5, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill(); }
       } else if (obj.type === "tree") {
-        ctx.fillStyle = "#8b857b"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
-        ctx.fillRect(obj.w * .42, obj.h * .55, obj.w * .17, obj.h * .45); ctx.strokeRect(obj.w * .42, obj.h * .55, obj.w * .17, obj.h * .45);
-        ctx.beginPath(); ctx.arc(obj.w * .5, obj.h * .32, obj.w * .38, 0, Math.PI * 2); ctx.fillStyle = "#d6d1c6"; ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(obj.w * .25, obj.h * .42, obj.w * .23, 0, Math.PI * 2); ctx.arc(obj.w * .75, obj.h * .4, obj.w * .24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        const trunkX = obj.w * .43;
+        ctx.fillStyle = "#777168"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(trunkX, obj.h); ctx.lineTo(trunkX + 3, obj.h * .49);
+        ctx.lineTo(obj.w * .25, obj.h * .35); ctx.lineTo(obj.w * .36, obj.h * .5);
+        ctx.lineTo(obj.w * .5, obj.h * .25); ctx.lineTo(obj.w * .57, obj.h * .51);
+        ctx.lineTo(obj.w * .8, obj.h * .36); ctx.lineTo(obj.w * .62, obj.h * .59);
+        ctx.lineTo(obj.w * .62, obj.h); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(obj.w * .39, obj.h * .72); ctx.lineTo(obj.w * .62, obj.h * .72);
+        ctx.moveTo(obj.w * .39, obj.h * .84); ctx.lineTo(obj.w * .62, obj.h * .84);
+        ctx.lineWidth = 2; ctx.strokeStyle = "#c8c2b8"; ctx.stroke();
+        ctx.fillStyle = "#d6d1c6"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(obj.w * .5, obj.h * .03);
+        ctx.bezierCurveTo(obj.w * .22, -obj.h * .02, obj.w * .12, obj.h * .2, obj.w * .22, obj.h * .32);
+        ctx.bezierCurveTo(obj.w * .05, obj.h * .43, obj.w * .2, obj.h * .64, obj.w * .39, obj.h * .58);
+        ctx.bezierCurveTo(obj.w * .51, obj.h * .75, obj.w * .77, obj.h * .63, obj.w * .76, obj.h * .46);
+        ctx.bezierCurveTo(obj.w * 1.02, obj.h * .37, obj.w * .88, obj.h * .13, obj.w * .7, obj.h * .16);
+        ctx.bezierCurveTo(obj.w * .67, obj.h * .02, obj.w * .57, obj.h * -.01, obj.w * .5, obj.h * .03);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (const leaf of [[.28, .29, .16], [.48, .2, .18], [.69, .31, .16], [.4, .45, .15], [.64, .48, .15]]) {
+          ctx.beginPath(); ctx.arc(obj.w * leaf[0], obj.h * leaf[1], obj.w * leaf[2], 0, Math.PI * 2);
+          ctx.fillStyle = leaf[1] < .3 ? "#e4dfd5" : "#c8c2b8"; ctx.fill(); ctx.stroke();
+        }
+        line(obj.w * .3, obj.h * .28, obj.w * .42, obj.h * .22, 1.5, "#fffdf7");
+        line(obj.w * .59, obj.h * .4, obj.w * .7, obj.h * .35, 1.5, "#fffdf7");
       } else if (obj.type === "crocodile") {
         ctx.fillStyle = "#777168"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.moveTo(72, 43); ctx.quadraticCurveTo(99, 27, 116, 31);
