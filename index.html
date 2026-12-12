@@ -100,21 +100,15 @@
     }
     #startButton:hover { background: #674395; }
     .controls {
+      position: relative;
+      z-index: 3;
       display: flex;
       flex-wrap: wrap;
-      gap: 9px;
+      gap: 6px;
       justify-content: center;
-      margin: 20px 0 11px;
+      margin: 8px;
     }
-    .device-help {
-      max-width: 760px;
-      margin: 8px auto;
-      padding: 0 8px;
-      text-align: center;
-      font-size: .82rem;
-      line-height: 1.5;
-    }
-    .device-help[hidden] { display: none; }
+    .controls button { min-height: 44px; pointer-events: auto; }
     [hidden] { display: none !important; }
     button {
       min-height: 42px;
@@ -134,11 +128,16 @@
       box-shadow: 0 1px 0 #30243d;
     }
     button:focus-visible { outline: 3px solid #e07a31; outline-offset: 3px; }
-    .instructions {
+    .game-hint {
+      align-self: center;
       margin: 0;
+      padding: 3px 6px;
+      border-radius: 999px;
+      background: #fffaf0e8;
       text-align: center;
-      font-size: clamp(.78rem, 2.4vw, .95rem);
-      line-height: 1.6;
+      font-size: clamp(.65rem, 1.4vw, .78rem);
+      line-height: 1.15;
+      pointer-events: none;
     }
     .sr-only {
       position: absolute;
@@ -155,39 +154,63 @@
       body {
         place-items: start center;
         padding:
-          max(8px, env(safe-area-inset-top))
-          max(8px, env(safe-area-inset-right))
-          max(16px, env(safe-area-inset-bottom))
-          max(8px, env(safe-area-inset-left));
+          max(4px, env(safe-area-inset-top))
+          max(4px, env(safe-area-inset-right))
+          max(4px, env(safe-area-inset-bottom))
+          max(4px, env(safe-area-inset-left));
       }
-      main { width: min(84%, max(0px, calc((var(--app-height, 100vh) - 260px) * 1.7778))); margin-inline: auto; }
-      h1 { margin-bottom: 7px; font-size: clamp(1rem, 5vw, 1.35rem); }
-      .frame { border-width: 3px; border-radius: 8px; }
-      .controls { gap: 7px; margin-top: 15px; }
-      button { min-height: 40px; padding: 7px 10px; font-size: .85rem; }
+      main { width: min(100%, 1000px); margin-inline: auto; }
+      h1 { display: none; }
+      .frame { border: 0; border-radius: 0; box-shadow: none; }
+      .controls { right: 4px; bottom: 4px; left: 4px; gap: 4px; }
+      button { min-height: 44px; padding: 7px 8px; font-size: .78rem; }
       .menu-controls { top: 57%; left: 60%; width: 65%; gap: 4px; }
       .menu-controls button { min-height: 31px; padding: 4px 5px; font-size: clamp(9px, 2.3vw, 12px); line-height: 1.05; }
       #startButton { min-height: 34px; }
+      .leaderboard-panel { inset: 4px 4px 96px; padding: 10px; }
     }
-    @media (orientation: landscape) and (max-height: 500px) {
+    @media (max-width: 520px) and (orientation: portrait) {
+      .controls { position: relative; inset: auto; margin: 6px 4px; pointer-events: auto; }
+      .controls button { flex: 1 1 calc(33.333% - 4px); }
+      .game-hint { flex: 1 0 100%; }
+    }
+    @media (orientation: landscape) and (max-height: 600px) {
       body {
-        place-items: start center;
+        height: var(--app-height);
+        min-height: 0;
+        overflow: hidden;
+        place-items: center;
         padding:
-          max(4px, env(safe-area-inset-top))
-          max(8px, env(safe-area-inset-right))
-          max(6px, env(safe-area-inset-bottom))
-          max(8px, env(safe-area-inset-left));
+          env(safe-area-inset-top)
+          env(safe-area-inset-right)
+          env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
       }
-      main { width: min(100%, max(0px, calc((var(--app-height, 100vh) - 145px) * 1.7778))); margin-inline: auto; }
-      h1 { margin-bottom: 4px; font-size: clamp(.95rem, 3vw, 1.3rem); }
-      .controls { gap: 6px; margin: 8px 0 4px; }
-      button { min-height: 32px; padding: 5px 8px; font-size: .78rem; }
-      .instructions { font-size: .72rem; line-height: 1.2; }
-      .device-help { margin: 4px auto; font-size: .7rem; line-height: 1.25; }
+      main {
+        width: min(100%, max(0px, calc((var(--app-height, 100vh) - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.7778)));
+        margin-inline: auto;
+      }
+      h1 { display: none; }
+      .frame { border: 0; border-radius: 0; box-shadow: none; }
+      .controls {
+        position: absolute;
+        right: 4px;
+        bottom: 4px;
+        left: 4px;
+        gap: 4px;
+        margin: 0;
+        pointer-events: none;
+      }
+      .controls button { min-height: 44px; padding: 7px 8px; font-size: clamp(.72rem, 1.8vw, .9rem); }
+      .leaderboard-panel { inset: 4px 4px 88px; padding: 10px; }
     }
     .leaderboard-panel {
+      position: absolute;
+      z-index: 2;
+      inset: 8px 8px 76px;
+      overflow: auto;
       max-width: 680px;
-      margin: 12px auto;
+      margin: 0 auto;
       padding: 16px;
       border: 2px solid #30243d;
       border-radius: 12px;
@@ -223,7 +246,7 @@
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
     @media (display-mode: standalone) {
-      #installButton, #pwaGuidance { display: none !important; }
+      #installButton { display: none !important; }
     }
   </style>
 </head>
@@ -243,22 +266,20 @@
           </div>
           <button type="button" id="startButton">게임 시작</button>
         </div>
+        <div class="controls" aria-label="게임 및 화면 조작">
+          <button type="button" id="leaderboardButton" aria-controls="leaderboardPanel" aria-expanded="false">최고 점수</button>
+          <button type="button" id="menuButton" aria-label="메인 메뉴 가기" hidden>메뉴</button>
+          <button type="button" id="retryStageButton" hidden>스테이지 재시작</button>
+          <button type="button" id="pauseButton" aria-pressed="false">일시정지</button>
+          <button type="button" id="muteButton" aria-pressed="false">소리 끄기</button>
+          <button type="button" id="orientationButton" aria-label="가로 모드 잠금">가로 모드</button>
+          <button type="button" id="fullscreenButton" aria-pressed="false">전체 화면</button>
+          <button type="button" id="installButton">앱 설치</button>
+          <p class="game-hint">Space / ↑ / 터치: 점프 · P: 일시정지</p>
+        </div>
+        <section id="leaderboardPanel" class="leaderboard-panel" aria-label="난이도별 최고 점수" hidden></section>
       </div>
     </div>
-    <div class="controls" aria-label="게임 조작">
-      <button type="button" id="leaderboardButton" aria-controls="leaderboardPanel" aria-expanded="false">최고 점수 보기</button>
-      <button type="button" id="menuButton" hidden>메인 메뉴 가기</button>
-      <button type="button" id="retryStageButton" hidden>현재 스테이지 다시 시작</button>
-      <button type="button" id="pauseButton" aria-pressed="false">일시정지 (P)</button>
-      <button type="button" id="muteButton" aria-pressed="false">소리 끄기</button>
-      <button type="button" id="orientationButton">가로 모드 잠금</button>
-      <button type="button" id="fullscreenButton" aria-pressed="false">몰입 모드 켜기</button>
-      <button type="button" id="installButton">앱 설치</button>
-    </div>
-    <p id="pwaGuidance" class="device-help">일반 Chrome 탭의 주소창은 웹페이지가 숨길 수 없습니다. 주소창 없이 사용하려면 Chrome 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요.</p>
-    <p id="orientationGuidance" class="device-help" role="status" hidden></p>
-    <p id="fullscreenGuidance" class="device-help" role="status" hidden></p>
-    <section id="leaderboardPanel" class="leaderboard-panel" aria-label="난이도별 최고 점수" hidden></section>
     <dialog id="scoreDialog" aria-labelledby="scoreDialogTitle">
       <form id="scoreForm">
         <h2 id="scoreDialogTitle">최고 점수에 올랐어요!</h2>
@@ -271,7 +292,6 @@
         </div>
       </form>
     </dialog>
-    <p class="instructions">SPACE / 위쪽 화살표 / 클릭·터치 : 점프 (길게 누르면 높은 점프) &nbsp;|&nbsp; P : 일시정지</p>
     <p id="announcer" class="sr-only" aria-live="polite"></p>
   </main>
   <script>
@@ -299,9 +319,6 @@
       orientation: document.getElementById("orientationButton"),
       fullscreen: document.getElementById("fullscreenButton"),
       install: document.getElementById("installButton"),
-      pwaGuidance: document.getElementById("pwaGuidance"),
-      orientationGuidance: document.getElementById("orientationGuidance"),
-      fullscreenGuidance: document.getElementById("fullscreenGuidance"),
       difficulty: [...document.querySelectorAll(".difficulty")]
     };
     let installPrompt = null;
@@ -315,42 +332,49 @@
     }
     function syncStandaloneState() {
       const standalone = isStandalone() || appInstalled;
-      ui.install.hidden = standalone;
-      ui.pwaGuidance.hidden = standalone;
+      ui.install.hidden = standalone || !installPrompt;
       if (standalone) document.documentElement.classList.add("standalone");
       else document.documentElement.classList.remove("standalone");
     }
     function updateFullscreenButton() {
       const active = Boolean(document.fullscreenElement);
-      ui.fullscreen.textContent = active ? "몰입 모드 끄기" : "몰입 모드 켜기";
+      ui.fullscreen.textContent = active ? "전체 화면 종료" : "전체 화면";
       ui.fullscreen.setAttribute("aria-pressed", String(active));
+    }
+    async function enterFullscreen() {
+      if (!document.documentElement.requestFullscreen) throw new Error("Fullscreen API is unavailable.");
+      await document.documentElement.requestFullscreen({ navigationUI: "hide" });
+    }
+    async function startMobileGameView() {
+      if (!window.matchMedia("(max-width: 520px)").matches &&
+          !window.matchMedia("(pointer: coarse)").matches) return;
+      if (!isStandalone() && !document.fullscreenElement) {
+        try {
+          await enterFullscreen();
+        } catch (error) {
+          console.info("Automatic fullscreen mode is unavailable:", error);
+        }
+      }
+      await requestLandscape();
     }
     async function requestLandscape() {
       const orientation = window.screen.orientation;
       if (orientation && typeof orientation.lock === "function") {
         try {
           await orientation.lock("landscape");
-          ui.orientationGuidance.textContent = "가로 방향으로 고정했습니다. 자동 회전을 해제하려면 기기를 세로로 돌리세요.";
-          ui.orientationGuidance.hidden = false;
           announce("화면을 가로 방향으로 고정했습니다.");
           return;
         } catch (error) {
           console.info("Landscape orientation lock is unavailable in this browsing mode:", error);
         }
       }
-      ui.orientationGuidance.textContent = "이 브라우저에서는 가로 고정을 지원하지 않습니다. 기기 설정에서 자동 회전을 켜고 휴대전화를 가로로 돌려 주세요. 설치한 앱은 가로 방향으로 실행됩니다.";
-      ui.orientationGuidance.hidden = false;
       announce("자동 회전을 켜고 기기를 가로로 돌려 주세요.");
     }
     async function toggleFullscreen() {
-      ui.fullscreenGuidance.hidden = true;
       try {
         if (document.fullscreenElement) await document.exitFullscreen();
-        else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-        else throw new Error("Fullscreen API is unavailable.");
+        else await enterFullscreen();
       } catch (error) {
-        ui.fullscreenGuidance.textContent = "이 브라우저에서는 몰입 모드를 사용할 수 없습니다. 주소창 없이 이용하려면 앱을 홈 화면에 설치해 주세요.";
-        ui.fullscreenGuidance.hidden = false;
         console.info("Fullscreen mode is unavailable:", error);
       }
       updateFullscreenButton();
@@ -358,26 +382,16 @@
     ui.orientation.addEventListener("click", requestLandscape);
     ui.fullscreen.addEventListener("click", toggleFullscreen);
     ui.install.addEventListener("click", async () => {
-      if (!installPrompt) {
-        ui.pwaGuidance.textContent = "Chrome 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 설치 후 홈 화면 아이콘으로 실행하면 주소창 없이 열립니다.";
-        ui.pwaGuidance.hidden = false;
-        return;
-      }
       const prompt = installPrompt;
+      if (!prompt) return;
       installPrompt = null;
+      syncStandaloneState();
       try {
         await prompt.prompt();
-        const choice = await prompt.userChoice;
-        if (choice.outcome === "accepted") {
-          ui.pwaGuidance.textContent = "설치가 시작되었습니다. 설치 후 홈 화면 아이콘으로 실행해 주세요.";
-        } else {
-          ui.pwaGuidance.textContent = "설치를 취소했습니다. 원할 때 Chrome 메뉴(⋮)에서 ‘앱 설치’를 선택할 수 있습니다.";
-        }
+        await prompt.userChoice;
       } catch (error) {
-        ui.pwaGuidance.textContent = "설치 창을 열지 못했습니다. Chrome 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요.";
         console.warn("The app install prompt could not be opened:", error);
       }
-      ui.pwaGuidance.hidden = false;
     });
     window.addEventListener("beforeinstallprompt", event => {
       event.preventDefault();
@@ -492,11 +506,11 @@
           panel.append(sectionHeading, list);
         }
         panel.hidden = false;
-        ui.leaderboard.textContent = "최고 점수 닫기";
+        ui.leaderboard.textContent = "점수 닫기";
         ui.leaderboard.setAttribute("aria-expanded", "true");
       } else {
         panel.hidden = true;
-        ui.leaderboard.textContent = "최고 점수 보기";
+        ui.leaderboard.textContent = "최고 점수";
         ui.leaderboard.setAttribute("aria-expanded", "false");
       }
     }
@@ -618,7 +632,7 @@
     function resetGame() {
       stage = 0; score = 0; stageBaseScore = 0; lives = difficulty.lives; distance = 0; camera = 0;
       elapsed = 0; clearTimer = 0; invincible = 0; goldTime = 0; hitFlash = 0;
-      scorePrompted = false; ui.leaderboardPanel.hidden = true; ui.leaderboard.textContent = "최고 점수 보기"; ui.leaderboard.setAttribute("aria-expanded", "false");
+      scorePrompted = false; ui.leaderboardPanel.hidden = true; ui.leaderboard.textContent = "최고 점수"; ui.leaderboard.setAttribute("aria-expanded", "false");
       particles = []; scorePopups = []; shake = 0; player = makePlayer(); setupStage();
       mode = "playing"; startAudio(); announce("게임 시작! " + difficulty.label + " 난이도.");
       updateButtons();
@@ -681,7 +695,7 @@
       ui.leaderboard.hidden = !inMenu;
       if (!inMenu) {
         ui.leaderboardPanel.hidden = true;
-        ui.leaderboard.textContent = "최고 점수 보기";
+        ui.leaderboard.textContent = "최고 점수";
         ui.leaderboard.setAttribute("aria-expanded", "false");
       }
       ui.retryStage.hidden = mode !== "gameover";
@@ -689,7 +703,7 @@
       ui.menu.hidden = inMenu;
       ui.menu.disabled = inMenu;
       ui.pause.hidden = !inPlay;
-      ui.pause.textContent = mode === "paused" ? "계속하기" : "일시정지 (P)";
+      ui.pause.textContent = mode === "paused" ? "계속하기" : "일시정지";
       ui.pause.setAttribute("aria-pressed", String(mode === "paused"));
       ui.pause.disabled = !inPlay;
       ui.difficulty.forEach(button => {
@@ -737,7 +751,13 @@
       announce(muted ? "소리를 껐습니다." : "소리를 켰습니다.");
     }
     ui.difficulty.forEach(button => button.addEventListener("click", () => { startAudio(); chooseDifficulty(button.dataset.difficulty); }));
-    ui.start.addEventListener("click", () => { if (mode === "title") { startAudio(); resetGame(); } });
+    ui.start.addEventListener("click", () => {
+      if (mode === "title") {
+        startAudio();
+        resetGame();
+        startMobileGameView();
+      }
+    });
     ui.menu.addEventListener("click", returnToMenu);
     ui.retryStage.addEventListener("click", restartCurrentStage);
     ui.leaderboard.addEventListener("click", showLeaderboard);
