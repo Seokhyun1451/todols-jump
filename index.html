@@ -54,6 +54,7 @@
       justify-content: center;
       margin: 20px 0 11px;
     }
+    [hidden] { display: none !important; }
     button {
       min-height: 42px;
       border: 2px solid #1a1a1a;
@@ -109,10 +110,11 @@
       </canvas>
     </div>
     <div class="controls" aria-label="게임 조작">
-      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="true">쉬움 · 100목숨 · 1.0×</button>
+      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="true">쉬움 · 10목숨 · 1.0×</button>
       <button type="button" class="difficulty" data-difficulty="normal" aria-pressed="false">보통 · 8목숨 · 1.25×</button>
       <button type="button" class="difficulty" data-difficulty="hard" aria-pressed="false">어려움 · 6목숨 · 1.5×</button>
       <button type="button" id="startButton">게임 시작</button>
+      <button type="button" id="menuButton" hidden>메인 메뉴 가기</button>
       <button type="button" id="pauseButton" aria-pressed="false">일시정지 (P)</button>
       <button type="button" id="muteButton" aria-pressed="false">소리 끄기</button>
     </div>
@@ -129,17 +131,18 @@
     const announcer = document.getElementById("announcer");
     const ui = {
       start: document.getElementById("startButton"),
+      menu: document.getElementById("menuButton"),
       pause: document.getElementById("pauseButton"),
       mute: document.getElementById("muteButton"),
       difficulty: [...document.querySelectorAll(".difficulty")]
     };
     const levels = [
-      { id: "easy", label: "쉬움", lives: 100, speed: 152, multiplier: 1 },
+      { id: "easy", label: "쉬움", lives: 10, speed: 152, multiplier: 1 },
       { id: "normal", label: "보통", lives: 8, speed: 152, multiplier: 1.25 },
       { id: "hard", label: "어려움", lives: 6, speed: 152, multiplier: 1.5 }
     ];
     const stageNames = ["동네 놀이터", "정겨운 마을", "활기찬 도시"];
-    const distanceGoal = 3000;
+    const distanceGoal = 6000;
     const homeWorldX = distanceGoal + 240;
     const homeArrivalWorldX = homeWorldX - 105;
     const finishFlagWorldX = homeWorldX;
@@ -152,7 +155,7 @@
     let stage = 0, score = 0, lives = difficulty.lives, highScore = readHighScore();
     let distance = 0, camera = 0, elapsed = 0, lastTime = 0, clearTimer = 0;
     let invincible = 0, goldTime = 0, hitFlash = 0, frame = 0, jumpHeld = false;
-    let player, objects = [], particles = [], scorePopups = [], shake = 0;
+    let player, objects = [], particles = [], scorePopups = [], villageHouses = [], shake = 0;
     let audioContext = null, musicTimer = null, muted = false, audioReady = false, musicStep = 0;
     let lastPointer = 0;
 
@@ -232,6 +235,14 @@
     function setupStage() {
       distance = 0; camera = 0; objects = [];
       const random = rnd(2026 + stage * 867 + Math.floor(Math.random() * 999));
+      villageHouses = [];
+      if (stage === 1) {
+        let houseX = -160;
+        while (houseX < distanceGoal + 900) {
+          villageHouses.push({ x: houseX, size: .82 + random() * .78 });
+          houseX += 190 + random() * 120;
+        }
+      }
       let x = 520;
       while (x < distanceGoal + 900) {
         x += 330 + random() * 230;
@@ -244,15 +255,15 @@
           const roll = random();
           const type = roll < .35 ? "bush" : roll < .66 ? "rock" : "tree";
           const size = type === "tree"
-            ? (random() < .45 ? .78 + random() * .22 : 1.12 + random() * .43)
+            ? .75 + random() * 1.05
             : .72 + random() * .28;
           objects.push({ type, x, y: GROUND - (type === "tree" ? 102 : type === "rock" ? 39 : 38) * size,
             w: (type === "tree" ? 70 : type === "rock" ? 48 : 56) * size,
             h: (type === "tree" ? 102 : type === "rock" ? 39 : 38) * size, size, dead: false, spin: 0 });
         }
       }
-      for (let i = 0; i < 12; i++) {
-        const xCarrot = 600 + i * 270 + random() * 150;
+      for (let i = 0; i < 22; i++) {
+        const xCarrot = 500 + i * 250 + random() * 100;
         const isGold = random() < .1;
         objects.push({ type: isGold ? "gold" : "carrot", x: xCarrot,
           y: GROUND - 68 - random() * 90, w: 34, h: 40, phase: random() * 7, dead: false });
@@ -261,14 +272,31 @@
     }
     function announce(text) { announcer.textContent = text; }
     function updateButtons() {
+      const inMenu = mode === "title";
+      const inPlay = mode === "playing" || mode === "paused";
+      ui.start.hidden = !inMenu;
+      ui.menu.hidden = inMenu;
+      ui.menu.disabled = inMenu;
+      ui.pause.hidden = !inPlay;
       ui.pause.textContent = mode === "paused" ? "계속하기" : "일시정지 (P)";
       ui.pause.setAttribute("aria-pressed", String(mode === "paused"));
-      ui.pause.disabled = !["playing", "paused"].includes(mode);
-      ui.difficulty.forEach(button => { button.disabled = !["title", "gameover", "victory"].includes(mode); });
-      ui.start.textContent = ["gameover", "ending"].includes(mode) ? "다시 하기" : mode === "title" ? "게임 시작" : "처음부터 다시";
+      ui.pause.disabled = !inPlay;
+      ui.difficulty.forEach(button => {
+        button.hidden = !inMenu;
+        button.disabled = !inMenu;
+      });
+      ui.start.textContent = "게임 시작";
+    }
+    function returnToMenu() {
+      mode = "title"; stage = 0; score = 0; lives = difficulty.lives;
+      distance = 0; camera = 0; elapsed = 0; clearTimer = 0;
+      invincible = 0; goldTime = 0; hitFlash = 0; jumpHeld = false;
+      player = null; objects = []; particles = []; scorePopups = []; villageHouses = []; shake = 0;
+      updateButtons();
+      announce("메인 메뉴입니다. 난이도를 선택하세요.");
     }
     function chooseDifficulty(id) {
-      if (!["title", "gameover", "victory"].includes(mode)) return;
+      if (mode !== "title") return;
       const selected = levels.find(item => item.id === id);
       if (!selected) return;
       difficulty = selected;
@@ -277,7 +305,6 @@
       announce(difficulty.label + " 난이도를 선택했습니다.");
     }
     function jump() {
-      if (mode === "title") { startAudio(); resetGame(); return; }
       if (mode === "paused") return;
       if (mode !== "playing" || !player || !player.onGround) return;
       player.vy = -720; player.onGround = false; player.jumpTime = 0; jumpHeld = true;
@@ -297,10 +324,18 @@
       announce(muted ? "소리를 껐습니다." : "소리를 켰습니다.");
     }
     ui.difficulty.forEach(button => button.addEventListener("click", () => { startAudio(); chooseDifficulty(button.dataset.difficulty); }));
-    ui.start.addEventListener("click", () => { startAudio(); resetGame(); });
+    ui.start.addEventListener("click", () => { if (mode === "title") { startAudio(); resetGame(); } });
+    ui.menu.addEventListener("click", returnToMenu);
     ui.pause.addEventListener("click", togglePause);
     ui.mute.addEventListener("click", toggleMute);
     window.addEventListener("keydown", event => {
+      const focusedControl = document.activeElement instanceof Element
+        ? document.activeElement.closest("button, input, select, textarea, a") : null;
+      const eventControl = event.target instanceof Element
+        ? event.target.closest("button, input, select, textarea, a") : null;
+      const controlIsActive = [focusedControl, eventControl].some(control =>
+        control && !control.closest("[hidden]") && !control.disabled);
+      if (["Space", "ArrowUp"].includes(event.code) && controlIsActive) return;
       if (["Space", "ArrowUp"].includes(event.code)) {
         event.preventDefault();
         if (!event.repeat) { startAudio(); jump(); }
@@ -353,6 +388,7 @@
       const bonus = lives * 500;
       score += bonus; saveHighScore(); clearTimer = 2.5;
       sfx("clear"); announce("스테이지 " + (stage + 1) + " 클리어. 보너스 " + bonus + "점.");
+      updateButtons();
     }
     function touchesStageExit() {
       if (stage === 2) {
@@ -401,9 +437,10 @@
         const px = player.x + 8, py = player.y + 8, pw = player.w - 16, ph = player.h - 10;
         for (const obj of objects) {
           if (obj.dead) continue;
+          if (obj.type === "snail") obj.x -= (30 + stage * 8) * dt;
+          else if (obj.type === "crocodile") obj.x -= (38 + stage * 10) * dt;
           const sx = obj.x - camera;
           if (sx < -100 || sx > W + 100) continue;
-          if (obj.type === "snail") obj.x -= 9 * dt;
           const bob = obj.type === "carrot" || obj.type === "gold" ? Math.sin(elapsed * 4 + obj.phase) * 5 : 0;
           const ox = sx + obj.w * .12, oy = obj.y + bob + obj.h * .12, ow = obj.w * .76, oh = obj.h * .76;
           const pickup = obj.type === "carrot" || obj.type === "gold";
@@ -441,7 +478,7 @@
         clearTimer -= dt;
         if (clearTimer <= 0) {
           if (stage < 2) {
-            stage++; setupStage(); player = makePlayer(); invincible = .8; mode = "playing";
+            stage++; lives = difficulty.lives; setupStage(); player = makePlayer(); invincible = .8; mode = "playing";
             announce("스테이지 " + (stage + 1) + ": " + stageNames[stage]);
           } else {
             mode = "ending"; clearTimer = 0; player.dead = false; player.onGround = true;
@@ -556,17 +593,20 @@
           for (let px = x + 105; px < x + 143; px += 12) line(px, base - 28, px, base - 1, 2, "#777168");
         }
       } else if (stage === 1) {
-        for (let i = -1; i < 5; i++) drawHouse(i * 245 - mid % 245, GROUND - 48 * .7, .7, false);
-        const wallY = GROUND - 32;
+        const wallY = GROUND - 25;
         for (let i = -1; i < 7; i++) {
           const x = i * 150 - near % 150;
           ctx.fillStyle = "#cec8bd"; ctx.strokeStyle = ink; ctx.lineWidth = 2;
-          ctx.fillRect(x, wallY, 150, 32); ctx.strokeRect(x, wallY, 150, 32);
-          line(x, wallY + 16, x + 150, wallY + 16, 1.5, "#99938a");
+          ctx.fillRect(x, wallY, 150, 25); ctx.strokeRect(x, wallY, 150, 25);
+          line(x, wallY + 12, x + 150, wallY + 12, 1.5, "#99938a");
           for (let bx = x + 24; bx < x + 150; bx += 48) {
-            line(bx, wallY, bx, wallY + 16, 1.5, "#99938a");
-            line(bx - 24, wallY + 16, bx - 24, GROUND, 1.5, "#99938a");
+            line(bx, wallY, bx, wallY + 12, 1.5, "#99938a");
+            line(bx - 24, wallY + 12, bx - 24, GROUND, 1.5, "#99938a");
           }
+        }
+        for (const house of villageHouses) {
+          const x = house.x - mid;
+          if (x > -180 && x < W + 100) drawHouse(x, GROUND - 48 * house.size, house.size, false);
         }
         for (let i = -1; i < 6; i++) {
           const x = i * 190 - near % 190;
@@ -816,7 +856,7 @@
       ctx.textAlign = "left";
     }
     function drawTitle() {
-      drawOverlay("토돌이의 점프", "TODOL'S JUMP", "아래 버튼 또는 SPACE로 시작");
+      drawOverlay("토돌이의 점프", "TODOL'S JUMP", "난이도를 고른 뒤 시작 버튼을 눌러요");
       ctx.textAlign = "center"; ctx.font = "bold 19px Trebuchet MS, sans-serif";
       ctx.fillText("난이도 선택   1 쉬움  ·  2 보통  ·  3 어려움", W / 2, 377);
       ctx.font = "15px Trebuchet MS, sans-serif"; ctx.fillText("당근을 모으고 달팽이를 밟아 집까지 달려가요!", W / 2, 414);
