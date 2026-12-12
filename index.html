@@ -145,7 +145,7 @@
     let stage = 0, score = 0, lives = difficulty.lives, highScore = readHighScore();
     let distance = 0, camera = 0, elapsed = 0, lastTime = 0, clearTimer = 0;
     let invincible = 0, goldTime = 0, hitFlash = 0, frame = 0, jumpHeld = false;
-    let player, objects = [], particles = [], stars = [], shake = 0;
+    let player, objects = [], particles = [], scorePopups = [], shake = 0;
     let audioContext = null, musicTimer = null, muted = false, audioReady = false, musicStep = 0;
     let lastPointer = 0;
 
@@ -166,16 +166,21 @@
       };
     }
     function startAudio() {
-      if (audioReady) return;
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return;
-      audioContext = new Audio();
-      audioReady = true;
-      audioContext.resume();
-      musicTimer = window.setInterval(playMusicNote, 190);
+      if (!audioContext) audioContext = new Audio();
+      if (musicTimer === null) musicTimer = window.setInterval(playMusicNote, 190);
+      if (audioContext.state === "running") {
+        audioReady = true;
+        return;
+      }
+      audioContext.resume().then(() => {
+        audioReady = true;
+        playMusicNote();
+      }).catch(error => console.warn("Web Audio could not start:", error));
     }
     function tone(freq, duration, type, volume, endFreq) {
-      if (!audioContext || muted) return;
+      if (!audioContext || !audioReady || audioContext.state !== "running" || muted) return;
       const now = audioContext.currentTime;
       const osc = audioContext.createOscillator();
       const gain = audioContext.createGain();
@@ -188,14 +193,14 @@
       osc.start(now); osc.stop(now + duration);
     }
     function playMusicNote() {
-      if (!audioContext || muted || document.hidden) return;
+      if (!audioContext || !audioReady || muted || document.hidden) return;
       const melody = [392, 523, 587, 659, 587, 523, 440, 523, 392, 494, 587, 659, 698, 659, 587, 494];
       const bass = [131, 131, 165, 165, 175, 175, 147, 147];
       const step = musicStep++ % melody.length;
       if (mode === "playing" || mode === "title" || mode === "clearing") {
-        tone(melody[step], .12, "triangle", .025);
-        if (step % 2 === 0) tone(bass[(step / 2) % bass.length], .18, "square", .018);
-        if (step % 4 === 2) tone(melody[step] * 1.25, .08, "triangle", .012);
+        tone(melody[step], .14, "triangle", .065);
+        if (step % 2 === 0) tone(bass[(step / 2) % bass.length], .2, "square", .045);
+        if (step % 4 === 2) tone(melody[step] * 1.25, .1, "triangle", .035);
       }
     }
     function sfx(kind) {
@@ -213,7 +218,7 @@
     function resetGame() {
       stage = 0; score = 0; lives = difficulty.lives; distance = 0; camera = 0;
       elapsed = 0; clearTimer = 0; invincible = 0; goldTime = 0; hitFlash = 0;
-      particles = []; shake = 0; player = makePlayer(); setupStage();
+      particles = []; scorePopups = []; shake = 0; player = makePlayer(); setupStage();
       mode = "playing"; startAudio(); announce("게임 시작! " + difficulty.label + " 난이도.");
       updateButtons();
     }
@@ -238,7 +243,7 @@
         const xCarrot = 600 + i * 270 + random() * 150;
         const isGold = random() < .125;
         objects.push({ type: isGold ? "gold" : "carrot", x: xCarrot,
-          y: GROUND - 95 - random() * 125, w: 30, h: 38, phase: random() * 7, dead: false });
+          y: GROUND - 68 - random() * 90, w: 34, h: 40, phase: random() * 7, dead: false });
       }
       objects.sort((a, b) => a.x - b.x);
     }
@@ -261,7 +266,7 @@
       if (mode === "title") { startAudio(); resetGame(); return; }
       if (mode === "paused") return;
       if (mode !== "playing" || !player || !player.onGround) return;
-      player.vy = -425; player.onGround = false; player.jumpTime = 0; jumpHeld = true;
+      player.vy = -520; player.onGround = false; player.jumpTime = 0; jumpHeld = true;
       sfx("jump");
     }
     function togglePause() {
@@ -313,6 +318,9 @@
           life: .45 + Math.random() * .55, max: 1, color, r: 2 + Math.random() * 4 });
       }
     }
+    function addScorePopup(x, y, points, color) {
+      scorePopups.push({ x, y, points, color, life: 1, maxLife: 1 });
+    }
     function hitPlayer() {
       if (invincible > 0 || mode !== "playing") return;
       lives--; invincible = 1.5; hitFlash = .35; shake = 8; player.squash = .2;
@@ -335,6 +343,8 @@
       elapsed += dt; frame += dt * 12;
       particles = particles.filter(p => p.life > 0);
       for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 290 * dt; p.life -= dt; }
+      scorePopups = scorePopups.filter(popup => popup.life > 0);
+      for (const popup of scorePopups) { popup.y -= 38 * dt; popup.life -= dt; }
       if (mode === "playing") {
         const speed = difficulty.speed * difficulty.multiplier * (1 + stage * .08);
         distance = Math.min(distanceGoal, distance + speed * dt);
@@ -346,8 +356,8 @@
         player.run += dt * (player.onGround ? 10 : 4);
         if (!player.onGround) {
           player.jumpTime += dt;
-          const holdAssist = jumpHeld && player.vy < 0 && player.jumpTime < .24 ? 650 : 0;
-          player.vy += (1050 - holdAssist) * dt;
+          const holdAssist = jumpHeld && player.vy < 0 && player.jumpTime < .42 ? 900 : 0;
+          player.vy += (1150 - holdAssist) * dt;
           player.y += player.vy * dt;
           if (player.y + player.h >= GROUND) {
             player.y = GROUND - player.h; player.vy = 0; player.onGround = true; player.squash = .1;
@@ -362,17 +372,29 @@
           if (obj.type === "snail") obj.x -= 9 * dt;
           const bob = obj.type === "carrot" || obj.type === "gold" ? Math.sin(elapsed * 4 + obj.phase) * 5 : 0;
           const ox = sx + obj.w * .12, oy = obj.y + bob + obj.h * .12, ow = obj.w * .76, oh = obj.h * .76;
-          if (px < ox + ow && px + pw > ox && py < oy + oh && py + ph > oy) {
+          const pickup = obj.type === "carrot" || obj.type === "gold";
+          const pickupReach = pickup ? 14 : 0;
+          if (px < ox + ow + pickupReach && px + pw > ox - pickupReach &&
+              py < oy + oh + pickupReach && py + ph > oy - pickupReach) {
             if (obj.type === "carrot" || obj.type === "gold") {
               obj.dead = true;
               if (obj.type === "gold") {
                 score += 300; goldTime = 7; invincible = 7; sfx("gold");
                 addParticles(sx + obj.w / 2, obj.y, gold, 22, 145);
-              } else { score += 100; sfx("carrot"); addParticles(sx + 14, obj.y + 15, "#E4A84D", 8, 75); }
+                addScorePopup(obj.x + obj.w / 2, obj.y - 5, 300, gold);
+                announce("황금 당근 +300점. 총점 " + score + "점.");
+              } else {
+                score += 100; sfx("carrot");
+                addParticles(sx + 14, obj.y + 15, "#E4A84D", 8, 75);
+                addScorePopup(obj.x + obj.w / 2, obj.y - 5, 100, ink);
+                announce("당근 +100점. 총점 " + score + "점.");
+              }
               saveHighScore();
             } else if (obj.type === "snail" && player.vy > 45 && py + ph - 8 < oy + oh * .62) {
               obj.squashed = true; obj.dead = true; score += 200; player.vy = -310; player.onGround = false;
-              sfx("stomp"); addParticles(sx + obj.w / 2, obj.y + 8, "#1A1A1A", 12, 100); saveHighScore();
+              sfx("stomp"); addParticles(sx + obj.w / 2, obj.y + 8, "#1A1A1A", 12, 100);
+              addScorePopup(obj.x + obj.w / 2, obj.y - 5, 200, ink); saveHighScore();
+              announce("달팽이 밟기 +200점. 총점 " + score + "점.");
             } else if (goldTime > 0) {
               obj.dead = true; obj.spin = 12; addParticles(sx + obj.w / 2, obj.y, gold, 12, 120);
             } else hitPlayer();
@@ -411,10 +433,10 @@
       ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
       ctx.lineWidth = width; ctx.strokeStyle = color || ink; ctx.lineCap = "round"; ctx.stroke();
     }
-    function drawHill(x, y, w, h) {
+    function drawHill(x, y, w, h, color) {
       ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w * .5, y - h, x + w, y);
       ctx.lineTo(x + w, H); ctx.lineTo(x, H); ctx.closePath();
-      ctx.fillStyle = "#e6e1d6"; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke();
+      ctx.fillStyle = color; ctx.fill();
     }
     function drawCloud(x, y, s) {
       ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -439,7 +461,8 @@
       const far = camera * .18, mid = camera * .42, near = camera * .78;
       drawCloud(((100 - far * .4) % 1150 + 1150) % 1150 - 100, 95, 1);
       drawCloud(((670 - far * .3) % 1250 + 1250) % 1250 - 140, 135, .72);
-      drawHill(-180 - far % 700, 345, 560, 110); drawHill(300 - far % 800, 345, 680, 145);
+      drawHill(-180 - far % 700, 345, 560, 110, "#e9e5dc");
+      drawHill(300 - far % 800, 345, 680, 145, "#e4dfd5");
       if (stage === 0) {
         // Distant playground silhouettes.
         for (let i = -1; i < 5; i++) {
@@ -448,7 +471,9 @@
           line(x + 183, 274, x + 190, 310, 3); line(x + 207, 274, x + 200, 310, 3);
           line(x + 330, 330, x + 390, 330, 6); line(x + 360, 326, x + 360, 292, 5);
           line(x + 360, 292, x + 405, 292, 5); line(x + 405, 292, x + 405, 330, 5);
-          line(x + 12, 330, x + 92, 330, 5); line(x + 25, 318, x + 80, 339, 5);
+          line(x + 12, 330, x + 92, 330, 5);
+          ctx.beginPath(); ctx.moveTo(x + 48, 330); ctx.lineTo(x + 38, 342); ctx.lineTo(x + 58, 342); ctx.closePath();
+          ctx.fillStyle = "#d6d1c6"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
         }
       } else if (stage === 1) {
         for (let i = -1; i < 5; i++) drawHouse(i * 245 - mid % 245, 326, .7, false);
@@ -518,15 +543,32 @@
         ctx.beginPath(); ctx.arc(obj.w * .25, obj.h * .42, obj.w * .23, 0, Math.PI * 2); ctx.arc(obj.w * .75, obj.h * .4, obj.w * .24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (obj.type === "snail") {
         if (obj.squashed) ctx.scale(1.3, .45);
-        ctx.fillStyle = "#ddd8ce"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(obj.w * .5, obj.h * .73, obj.w * .47, obj.h * .23, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(obj.w * .42, obj.h * .47, obj.h * .4, Math.PI, Math.PI * 2); ctx.lineTo(obj.w * .82, obj.h * .55); ctx.closePath(); ctx.fillStyle = "#bdb7ad"; ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.arc(obj.w * .42, obj.h * .46, 5, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.stroke();
+        ctx.save(); ctx.translate(obj.w, 0); ctx.scale(-1, 1);
+        ctx.fillStyle = "#aaa49a"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(obj.w * .52, obj.h * .76, obj.w * .47, obj.h * .22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(6, obj.h * .68); ctx.lineTo(8, obj.h * .39);
+        ctx.lineTo(15, obj.h * .31); ctx.lineTo(12, obj.h * .14); ctx.lineTo(21, obj.h * .25);
+        ctx.lineTo(27, obj.h * .06); ctx.lineTo(32, obj.h * .24); ctx.lineTo(39, obj.h * .2);
+        ctx.lineTo(38, obj.h * .42); ctx.quadraticCurveTo(44, obj.h * .54, 41, obj.h * .68);
+        ctx.closePath(); ctx.fillStyle = "#777168"; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(25, obj.h * .45, 7, .2, Math.PI * 1.8);
+        ctx.arc(25, obj.h * .45, 3, Math.PI * 1.1, Math.PI * 2.8);
+        ctx.lineWidth = 2.5; ctx.strokeStyle = "#f4f1ea"; ctx.stroke();
         const wobble = Math.sin(elapsed * 7 + obj.phase) * 3;
-        line(obj.w * .78, obj.h * .56, obj.w * .84, obj.h * .22 + wobble, 2);
-        line(obj.w * .91, obj.h * .57, obj.w * .97, obj.h * .25 - wobble, 2);
-        ctx.beginPath(); ctx.arc(obj.w * .84, obj.h * .2 + wobble, 2, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
-        ctx.beginPath(); ctx.arc(obj.w * .97, obj.h * .23 - wobble, 2, 0, Math.PI * 2); ctx.fill();
+        line(obj.w * .78, obj.h * .57, obj.w * .83, obj.h * .2 + wobble, 2.5);
+        line(obj.w * .93, obj.h * .57, obj.w * .97, obj.h * .23 - wobble, 2.5);
+        ctx.fillStyle = paper; ctx.strokeStyle = ink; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(obj.w * .83, obj.h * .19 + wobble, 4, 5, 0, 0, Math.PI * 2);
+        ctx.ellipse(obj.w * .97, obj.h * .22 - wobble, 4, 5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = ink; ctx.beginPath();
+        ctx.arc(obj.w * .84, obj.h * .19 + wobble, 2.2, 0, Math.PI * 2);
+        ctx.arc(obj.w * .98, obj.h * .22 - wobble, 2.2, 0, Math.PI * 2); ctx.fill();
+        line(obj.w * .79, obj.h * .13 + wobble, obj.w * .88, obj.h * .17 + wobble, 3);
+        line(obj.w * .93, obj.h * .16 - wobble, obj.w * .99, obj.h * .12 - wobble, 3);
+        ctx.beginPath(); ctx.moveTo(obj.w * .76, obj.h * .63); ctx.lineTo(obj.w * .88, obj.h * .63);
+        ctx.lineTo(obj.w * .86, obj.h * .72); ctx.lineTo(obj.w * .83, obj.h * .66);
+        ctx.lineTo(obj.w * .8, obj.h * .72); ctx.closePath(); ctx.fillStyle = paper; ctx.fill(); ctx.stroke();
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -611,6 +653,16 @@
         ctx.rotate(a); ctx.fillStyle = "#777168"; ctx.font = "bold 22px Georgia"; ctx.fillText("★", -8, 8); ctx.restore();
       }
     }
+    function drawScorePopups() {
+      ctx.save(); ctx.textAlign = "center"; ctx.font = "bold 21px Trebuchet MS, sans-serif";
+      for (const popup of scorePopups) {
+        ctx.globalAlpha = Math.max(0, popup.life / popup.maxLife);
+        ctx.lineWidth = 4; ctx.strokeStyle = popup.color === gold ? ink : paper;
+        ctx.strokeText("+" + popup.points, popup.x - camera, popup.y);
+        ctx.fillStyle = popup.color; ctx.fillText("+" + popup.points, popup.x - camera, popup.y);
+      }
+      ctx.restore();
+    }
     function render() {
       ctx.save();
       if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
@@ -622,6 +674,7 @@
       }
       ctx.globalAlpha = 1;
       if (player) drawPlayer();
+      drawScorePopups();
       drawStars();
       if (mode !== "title") drawHUD();
       if (mode === "title") drawTitle();
