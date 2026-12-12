@@ -139,6 +139,7 @@
       line-height: 1.15;
       pointer-events: none;
     }
+    html:fullscreen .game-hint { display: none; }
     .sr-only {
       position: absolute;
       width: 1px;
@@ -172,7 +173,6 @@
     @media (max-width: 520px) and (orientation: portrait) {
       .controls { position: relative; inset: auto; margin: 6px 4px; pointer-events: auto; }
       .controls button { flex: 1 1 calc(33.333% - 4px); }
-      .game-hint { flex: 1 0 100%; }
     }
     @media (orientation: landscape) and (max-height: 600px) {
       body {
@@ -265,6 +265,7 @@
             <button type="button" class="difficulty" data-difficulty="hard" aria-pressed="false" aria-label="어려움, 6목숨, 속도 1.5배">어려움 · 6목숨 · 1.5×</button>
           </div>
           <button type="button" id="startButton">게임 시작</button>
+          <p class="game-hint">Space / ↑ / 터치: 점프 · P: 일시정지</p>
         </div>
         <div class="controls" aria-label="게임 및 화면 조작">
           <button type="button" id="leaderboardButton" aria-controls="leaderboardPanel" aria-expanded="false">최고 점수</button>
@@ -275,7 +276,6 @@
           <button type="button" id="orientationButton" aria-label="가로 모드 잠금">가로 모드</button>
           <button type="button" id="fullscreenButton" aria-pressed="false">전체 화면</button>
           <button type="button" id="installButton">앱 설치</button>
-          <p class="game-hint">Space / ↑ / 터치: 점프 · P: 일시정지</p>
         </div>
         <section id="leaderboardPanel" class="leaderboard-panel" aria-label="난이도별 최고 점수" hidden></section>
       </div>
