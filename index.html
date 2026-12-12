@@ -341,6 +341,9 @@
       ui.fullscreen.textContent = active ? "전체 화면 종료" : "전체 화면";
       ui.fullscreen.setAttribute("aria-pressed", String(active));
     }
+    function blurActiveElement() {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    }
     async function enterFullscreen() {
       if (!document.documentElement.requestFullscreen) throw new Error("Fullscreen API is unavailable.");
       await document.documentElement.requestFullscreen({ navigationUI: "hide" });
@@ -403,7 +406,10 @@
       installPrompt = null;
       syncStandaloneState();
     });
-    document.addEventListener("fullscreenchange", updateFullscreenButton);
+    document.addEventListener("fullscreenchange", () => {
+      updateFullscreenButton();
+      blurActiveElement();
+    });
     window.addEventListener("resize", updateViewportHeight, { passive: true });
     if (window.visualViewport) window.visualViewport.addEventListener("resize", updateViewportHeight, { passive: true });
     if (window.screen.orientation && typeof window.screen.orientation.addEventListener === "function") {
