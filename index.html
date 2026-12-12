@@ -109,8 +109,8 @@
       </canvas>
     </div>
     <div class="controls" aria-label="게임 조작">
-      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="false">쉬움 · 100목숨 · 1.0×</button>
-      <button type="button" class="difficulty" data-difficulty="normal" aria-pressed="true">보통 · 8목숨 · 1.25×</button>
+      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="true">쉬움 · 100목숨 · 1.0×</button>
+      <button type="button" class="difficulty" data-difficulty="normal" aria-pressed="false">보통 · 8목숨 · 1.25×</button>
       <button type="button" class="difficulty" data-difficulty="hard" aria-pressed="false">어려움 · 6목숨 · 1.5×</button>
       <button type="button" id="startButton">게임 시작</button>
       <button type="button" id="pauseButton" aria-pressed="false">일시정지 (P)</button>
@@ -145,7 +145,7 @@
     const finishFlagBannerTop = 118;
     const finishFlagWidth = 102;
     const finishFlagBannerHeight = 48;
-    let difficulty = levels[1];
+    let difficulty = levels[0];
     let mode = "title";
     let stage = 0, score = 0, lives = difficulty.lives, highScore = readHighScore();
     let distance = 0, camera = 0, elapsed = 0, lastTime = 0, clearTimer = 0;
