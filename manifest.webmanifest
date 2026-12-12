@@ -1,0 +1,25 @@
+{
+  "id": "./",
+  "name": "토돌이의 점프 (Todol's Jump)",
+  "short_name": "토돌이 점프",
+  "description": "토돌이와 함께 달리고 점프하는 컬러 횡스크롤 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#e9e1f3",
+  "theme_color": "#f0e8ff",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
