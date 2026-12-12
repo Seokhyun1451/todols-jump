@@ -720,7 +720,7 @@
         const px = player.x + 8, py = player.y + 8, pw = player.w - 16, ph = player.h - 10;
         for (const obj of objects) {
           if (obj.dead) continue;
-          if (obj.type === "snail") obj.x += (40 + stage * 10) * dt;
+          if (obj.type === "snail") obj.x -= (40 + stage * 10) * dt;
           else if (obj.type === "crocodile") obj.x -= (50 + stage * 12) * dt;
           const sx = obj.x - camera;
           if (sx < -100 || sx > W + 100) continue;
