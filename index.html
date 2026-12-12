@@ -267,7 +267,7 @@
     let invincible = 0, goldTime = 0, hitFlash = 0, frame = 0, jumpHeld = false;
     let player, objects = [], particles = [], scorePopups = [], villageHouses = [], shake = 0;
     let scorePrompted = false, pendingLeaderboardScore = null;
-    let audioContext = null, musicTimer = null, muted = false, audioReady = false, musicStep = 0;
+    let audioContext = null, musicTimer = null, muted = false, audioReady = false, musicStep = 0, musicStage = -1;
     let lastPointer = 0;
 
     function readHighScore() {
@@ -381,7 +381,7 @@
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (!Audio) return;
       if (!audioContext) audioContext = new Audio();
-      if (musicTimer === null) musicTimer = window.setInterval(playMusicNote, 190);
+      if (musicTimer === null) musicTimer = window.setInterval(playMusicNote, musicTempoMs());
       if (audioContext.state === "running") {
         audioReady = true;
         return;
@@ -406,13 +406,39 @@
     }
     function playMusicNote() {
       if (!audioContext || !audioReady || muted || document.hidden) return;
-      const melody = [392, 523, 587, 659, 587, 523, 440, 523, 392, 494, 587, 659, 698, 659, 587, 494];
-      const bass = [131, 131, 165, 165, 175, 175, 147, 147];
-      const step = musicStep++ % melody.length;
-      if (mode === "playing" || mode === "title" || mode === "clearing") {
-        tone(melody[step], .14, "triangle", .065);
-        if (step % 2 === 0) tone(bass[(step / 2) % bass.length], .2, "square", .045);
-        if (step % 4 === 2) tone(melody[step] * 1.25, .1, "triangle", .035);
+      if (mode === "playing" || mode === "title" || mode === "clearing" || mode === "ending") {
+        const step = musicStep++;
+        if (stage === 1) {
+          const melody = [330, 392, 440, 392, 349, 330, 294, 330];
+          const bass = [110, 110, 131, 131, 147, 147, 131, 131];
+          tone(melody[step % melody.length], .24, "sine", .045);
+          if (step % 2 === 0) tone(bass[(step / 2) % bass.length], .38, "triangle", .032);
+        } else if (stage === 2) {
+          const melody = [523, 659, 784, 880, 784, 988, 880, 1047, 880, 784, 698, 880, 988, 1047, 1175, 1047];
+          const bass = [110, 147, 123, 165, 131, 175, 147, 196];
+          tone(melody[step % melody.length], .1, "square", .045);
+          if (step % 2 === 0) tone(bass[(step / 2) % bass.length], .16, "triangle", .04);
+          if (step % 4 === 2) tone(melody[step % melody.length] * 1.25, .07, "triangle", .022);
+        } else {
+          const melody = [392, 523, 587, 659, 587, 523, 440, 523, 392, 494, 587, 659, 698, 659, 587, 494];
+          const bass = [131, 131, 165, 165, 175, 175, 147, 147];
+          const note = step % melody.length;
+          tone(melody[note], .14, "triangle", .065);
+          if (note % 2 === 0) tone(bass[(note / 2) % bass.length], .2, "square", .045);
+          if (note % 4 === 2) tone(melody[note] * 1.25, .1, "triangle", .035);
+        }
+      }
+    }
+    function musicTempoMs() {
+      return stage === 1 ? 270 : stage === 2 ? 125 : 190;
+    }
+    function updateMusicTempo() {
+      if (musicStage === stage) return;
+      musicStage = stage;
+      musicStep = 0;
+      if (musicTimer !== null) {
+        window.clearInterval(musicTimer);
+        musicTimer = window.setInterval(playMusicNote, musicTempoMs());
       }
     }
     function sfx(kind) {
@@ -447,6 +473,7 @@
     }
     function setupStage() {
       distance = 0; camera = 0; objects = [];
+      updateMusicTempo();
       const random = rnd(2026 + stage * 867 + Math.floor(Math.random() * 999));
       villageHouses = [];
       if (stage === 1) {
@@ -511,6 +538,7 @@
     }
     function returnToMenu() {
       mode = "title"; stage = 0; score = 0; lives = difficulty.lives;
+      updateMusicTempo();
       stageBaseScore = 0;
       distance = 0; camera = 0; elapsed = 0; clearTimer = 0;
       invincible = 0; goldTime = 0; hitFlash = 0; jumpHeld = false;
@@ -788,12 +816,65 @@
       ctx.fillStyle = ink; ctx.font = "bold 12px Trebuchet MS, sans-serif"; ctx.textAlign = "center";
       ctx.fillText("스테이지 끝", x + finishFlagWidth / 2, finishFlagBannerTop + 30); ctx.textAlign = "left";
     }
-    function drawCloud(x, y, s) {
+    function drawCloud(x, y, s, color) {
       ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
       ctx.beginPath(); ctx.arc(0, 9, 17, Math.PI, 0); ctx.arc(20, 0, 21, Math.PI, 0);
       ctx.arc(44, 9, 17, Math.PI, 0); ctx.lineTo(60, 16); ctx.lineTo(-17, 16); ctx.closePath();
-      ctx.fillStyle = "#FFFFFF"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.fillStyle = color || "#FFFFFF"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
       ctx.restore();
+    }
+    function drawSun(x, y, radius, setting) {
+      ctx.save();
+      const glow = ctx.createRadialGradient(x, y, radius * .25, x, y, radius * 2.2);
+      glow.addColorStop(0, setting ? "#FFD39A88" : "#FFF4A288");
+      glow.addColorStop(1, "#FFD66B00");
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, radius * 2.2, 0, Math.PI * 2); ctx.fill();
+      if (!setting) {
+        ctx.strokeStyle = "#FFE58B"; ctx.lineWidth = 4;
+        for (let i = 0; i < 12; i++) {
+          const angle = i * Math.PI / 6;
+          line(x + Math.cos(angle) * radius * 1.2, y + Math.sin(angle) * radius * 1.2,
+            x + Math.cos(angle) * radius * 1.48, y + Math.sin(angle) * radius * 1.48, 4, "#FFE58B");
+        }
+      }
+      const disk = ctx.createLinearGradient(x, y - radius, x, y + radius);
+      if (setting) {
+        disk.addColorStop(0, "#FFE38E"); disk.addColorStop(1, "#F28A64");
+      } else {
+        disk.addColorStop(0, "#FFF39A"); disk.addColorStop(1, "#FFB547");
+      }
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = disk; ctx.fill(); ctx.lineWidth = 3;
+      ctx.strokeStyle = setting ? "#D76B5C" : "#E89735"; ctx.stroke();
+      ctx.restore();
+    }
+    function drawNightSky() {
+      for (let i = 0; i < 58; i++) {
+        const x = (i * 173 + 31) % W;
+        const y = 22 + (i * 83) % 288;
+        if (x > 805 && x < 900 && y > 45 && y < 150) continue;
+        const radius = i % 9 === 0 ? 2.2 : i % 3 === 0 ? 1.5 : 1;
+        ctx.globalAlpha = .55 + .4 * Math.sin(elapsed * 2 + i * 1.7);
+        ctx.fillStyle = i % 4 === 0 ? "#FFE8A6" : "#F2F1FF";
+        ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+        if (i % 9 === 0) {
+          line(x - 4, y, x + 4, y, 1, "#DDE5FF");
+          line(x, y - 4, x, y + 4, 1, "#DDE5FF");
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(850, 102);
+      ctx.beginPath(); ctx.moveTo(0, -39);
+      ctx.arc(0, 0, 39, -Math.PI / 2, Math.PI / 2, true);
+      ctx.quadraticCurveTo(3, 0, 13, -39); ctx.closePath();
+      ctx.fillStyle = "#FFF0B7"; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = "#D9D0A6"; ctx.stroke();
+      ctx.restore();
+      ctx.globalAlpha = .55;
+      for (const crater of [[838, 91, 2.4], [846, 111, 1.7], [858, 83, 1.3]]) {
+        ctx.beginPath(); ctx.arc(crater[0], crater[1], crater[2], 0, Math.PI * 2);
+        ctx.fillStyle = "#D6C990"; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
     function drawHouse(x, y, s, city, paletteIndex = 2) {
       ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -824,15 +905,29 @@
     }
     function drawBackground() {
       const sky = ctx.createLinearGradient(0, 0, 0, GROUND);
-      sky.addColorStop(0, stage === 0 ? "#8ED7FF" : stage === 1 ? "#A7DDF2" : "#B9CCF6");
-      sky.addColorStop(1, stage === 0 ? "#E9F8D0" : stage === 1 ? "#FFE9BE" : "#F6D6C1");
+      if (stage === 0) {
+        sky.addColorStop(0, "#70C8F5"); sky.addColorStop(1, "#D8F3DE");
+      } else if (stage === 1) {
+        sky.addColorStop(0, "#755889"); sky.addColorStop(.48, "#D9787B"); sky.addColorStop(1, "#F6BD86");
+      } else {
+        sky.addColorStop(0, "#10182F"); sky.addColorStop(.58, "#202A4B"); sky.addColorStop(1, "#43456B");
+      }
       ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
       const far = camera * .18, mid = camera * .42, near = camera * .78;
-      drawCloud(((100 - far * .4) % 1150 + 1150) % 1150 - 100, 95, 1);
-      drawCloud(((670 - far * .3) % 1250 + 1250) % 1250 - 140, 135, .72);
-      drawHill(-260 - far % 720, 367, 610, 116, "#B8E5AE");
-      drawHill(230 - far % 820, 371, 700, 144, "#8FD49B");
-      drawHill(650 - far % 930, 378, 630, 104, "#C6E8A6");
+      if (stage === 0) drawSun(790, 105, 37, false);
+      else if (stage === 1) drawSun(790, 305, 53, true);
+      else drawNightSky();
+      if (stage !== 2) {
+        const cloudColor = stage === 1 ? "#FFE1D2" : "#FFFFFF";
+        drawCloud(((100 - far * .4) % 1150 + 1150) % 1150 - 100, 95, 1, cloudColor);
+        drawCloud(((670 - far * .3) % 1250 + 1250) % 1250 - 140, 135, .72, cloudColor);
+      }
+      const hillColors = stage === 0 ? ["#B8E5AE", "#8FD49B", "#C6E8A6"]
+        : stage === 1 ? ["#ECA67F", "#C47A78", "#8D6380"]
+          : ["#353A5C", "#292F4E", "#24283F"];
+      drawHill(-260 - far % 720, 367, 610, 116, hillColors[0]);
+      drawHill(230 - far % 820, 371, 700, 144, hillColors[1]);
+      drawHill(650 - far % 930, 378, 630, 104, hillColors[2]);
       if (stage === 0) {
         const base = GROUND;
         for (let i = -1; i < 7; i++) {
@@ -892,7 +987,9 @@
       } else {
         for (let i = -1; i < 7; i++) {
           const x = i * 172 - mid % 172, height = 100 + ((i + 2) % 3) * 42, roof = GROUND - height;
-          const buildingColors = ["#9DB4D8", "#D7B5C9", "#A9CFD2", "#B6A9D7"];
+          const buildingColors = stage === 2
+            ? ["#283754", "#354064", "#303452", "#35485A"]
+            : ["#9DB4D8", "#D7B5C9", "#A9CFD2", "#B6A9D7"];
           ctx.fillStyle = buildingColors[(i + 8) % buildingColors.length]; ctx.fillRect(x, roof, 112, height);
           ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(x, roof, 112, height);
           line(x + 5, roof + 10, x + 107, roof + 10, 2, "#F2D38B");
@@ -923,7 +1020,7 @@
           }
         }
       }
-      ctx.fillStyle = stage === 2 ? "#454A5B" : stage === 1 ? "#83C877" : "#91C969";
+      ctx.fillStyle = stage === 2 ? "#25283F" : stage === 1 ? "#9A8059" : "#91C969";
       ctx.fillRect(0, GROUND, W, H - GROUND);
       ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
       if (stage === 2) {
