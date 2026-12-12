@@ -109,7 +109,7 @@
       </canvas>
     </div>
     <div class="controls" aria-label="게임 조작">
-      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="false">쉬움 · 10목숨 · 1.0×</button>
+      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="false">쉬움 · 100목숨 · 1.0×</button>
       <button type="button" class="difficulty" data-difficulty="normal" aria-pressed="true">보통 · 8목숨 · 1.25×</button>
       <button type="button" class="difficulty" data-difficulty="hard" aria-pressed="false">어려움 · 6목숨 · 1.5×</button>
       <button type="button" id="startButton">게임 시작</button>
@@ -134,19 +134,23 @@
       difficulty: [...document.querySelectorAll(".difficulty")]
     };
     const levels = [
-      { id: "easy", label: "쉬움", lives: 10, speed: 76, multiplier: 1 },
+      { id: "easy", label: "쉬움", lives: 100, speed: 76, multiplier: 1 },
       { id: "normal", label: "보통", lives: 8, speed: 76, multiplier: 1.25 },
       { id: "hard", label: "어려움", lives: 6, speed: 76, multiplier: 1.5 }
     ];
     const stageNames = ["동네 놀이터", "정겨운 마을", "활기찬 도시"];
     const distanceGoal = 3000;
+    const finishFlagWorldX = distanceGoal + 240;
+    const finishFlagPoleTop = 90;
+    const finishFlagBannerTop = 118;
+    const finishFlagWidth = 102;
+    const finishFlagBannerHeight = 48;
     let difficulty = levels[1];
     let mode = "title";
     let stage = 0, score = 0, lives = difficulty.lives, highScore = readHighScore();
     let distance = 0, camera = 0, elapsed = 0, lastTime = 0, clearTimer = 0;
     let invincible = 0, goldTime = 0, hitFlash = 0, frame = 0, jumpHeld = false;
     let player, objects = [], particles = [], scorePopups = [], shake = 0;
-    let deathReason = "";
     let audioContext = null, musicTimer = null, muted = false, audioReady = false, musicStep = 0;
     let lastPointer = 0;
 
@@ -219,7 +223,7 @@
     function resetGame() {
       stage = 0; score = 0; lives = difficulty.lives; distance = 0; camera = 0;
       elapsed = 0; clearTimer = 0; invincible = 0; goldTime = 0; hitFlash = 0;
-      particles = []; scorePopups = []; shake = 0; deathReason = ""; player = makePlayer(); setupStage();
+      particles = []; scorePopups = []; shake = 0; player = makePlayer(); setupStage();
       mode = "playing"; startAudio(); announce("게임 시작! " + difficulty.label + " 난이도.");
       updateButtons();
     }
@@ -256,9 +260,11 @@
       ui.pause.textContent = mode === "paused" ? "계속하기" : "일시정지 (P)";
       ui.pause.setAttribute("aria-pressed", String(mode === "paused"));
       ui.pause.disabled = !["playing", "paused"].includes(mode);
+      ui.difficulty.forEach(button => { button.disabled = !["title", "gameover", "victory"].includes(mode); });
       ui.start.textContent = ["gameover", "ending"].includes(mode) ? "다시 하기" : mode === "title" ? "게임 시작" : "처음부터 다시";
     }
     function chooseDifficulty(id) {
+      if (!["title", "gameover", "victory"].includes(mode)) return;
       const selected = levels.find(item => item.id === id);
       if (!selected) return;
       difficulty = selected;
@@ -325,17 +331,16 @@
     function addScorePopup(x, y, points, color) {
       scorePopups.push({ x, y, points, color, life: 1, maxLife: 1 });
     }
-    function hitPlayer(lostLives, fatal) {
+    function hitPlayer(lostLives, ignoreInvincibility) {
       const penalty = lostLives || 1;
-      if ((!fatal && invincible > 0) || mode !== "playing") return;
+      if ((!ignoreInvincibility && invincible > 0) || mode !== "playing") return;
       lives = Math.max(0, lives - penalty); invincible = 1.5; hitFlash = .35; shake = 8; player.squash = .2;
       addParticles(player.x + 30, player.y + 45, "#1A1A1A", 10, 100);
       sfx("hit");
-      if (fatal || lives <= 0) {
+      if (lives <= 0) {
         mode = "gameover"; player.dead = true; player.vy = 0; player.onGround = true;
         player.y = GROUND - player.h; player.squash = .2; saveHighScore();
-        deathReason = fatal ? "악어에 부딪혀 목숨 2개를 잃었습니다." : "";
-        announce(fatal ? "악어에게 잡혔습니다! 목숨 2개를 잃었습니다. 최종 점수 " + score + "점." : "게임 오버. 최종 점수 " + score + "점.");
+        announce("게임 오버. 최종 점수 " + score + "점.");
       } else announce("충돌! 목숨 " + penalty + "개를 잃었습니다. 남은 목숨 " + lives + "개.");
       updateButtons();
     }
@@ -345,6 +350,17 @@
       score += bonus; saveHighScore(); clearTimer = 2.5;
       sfx("clear"); announce("스테이지 " + (stage + 1) + " 클리어. 보너스 " + bonus + "점.");
     }
+    function touchesFinishFlag() {
+      const flagX = finishFlagWorldX - camera;
+      const playerLeft = player.x + 8, playerRight = player.x + player.w - 8;
+      const playerTop = player.y - 32, playerBottom = player.y + player.h - 10;
+      const poleTouch = playerLeft < flagX + 3 && playerRight > flagX - 3 &&
+        playerBottom > finishFlagPoleTop && playerTop < GROUND;
+      const bannerLeft = flagX + 2, bannerRight = flagX + finishFlagWidth;
+      const bannerTouch = playerLeft < bannerRight && playerRight > bannerLeft &&
+        playerBottom > finishFlagBannerTop && playerTop < finishFlagBannerTop + finishFlagBannerHeight;
+      return poleTouch || bannerTouch;
+    }
     function update(dt) {
       elapsed += dt; frame += dt * 12;
       particles = particles.filter(p => p.life > 0);
@@ -353,7 +369,7 @@
       for (const popup of scorePopups) { popup.y -= 38 * dt; popup.life -= dt; }
       if (mode === "playing") {
         const speed = difficulty.speed * difficulty.multiplier * (1 + stage * .08);
-        distance = Math.min(distanceGoal, distance + speed * dt);
+        distance = Math.min(finishFlagWorldX, distance + speed * dt);
         camera = distance;
         if (invincible > 0) invincible = Math.max(0, invincible - dt);
         if (goldTime > 0) { goldTime = Math.max(0, goldTime - dt); invincible = Math.max(invincible, goldTime); }
@@ -408,7 +424,7 @@
             } else hitPlayer();
           }
         }
-        if (distance >= distanceGoal) clearStage();
+        if (touchesFinishFlag()) clearStage();
       } else if (mode === "clearing") {
         clearTimer -= dt;
         if (clearTimer <= 0) {
@@ -450,14 +466,15 @@
     }
     function drawFinishFlag(x) {
       if (x < -40 || x > W + 40) return;
-      const top = GROUND - 158;
-      line(x, GROUND, x, top, 5);
+      line(x, GROUND, x, finishFlagPoleTop, 5);
       ctx.fillStyle = "#fffdf7"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x + 2, top + 8); ctx.lineTo(x + 102, top + 8);
-      ctx.lineTo(x + 102, top + 48); ctx.lineTo(x + 2, top + 48); ctx.closePath();
+      ctx.beginPath(); ctx.moveTo(x + 2, finishFlagBannerTop);
+      ctx.lineTo(x + finishFlagWidth, finishFlagBannerTop);
+      ctx.lineTo(x + finishFlagWidth, finishFlagBannerTop + finishFlagBannerHeight);
+      ctx.lineTo(x + 2, finishFlagBannerTop + finishFlagBannerHeight); ctx.closePath();
       ctx.fill(); ctx.stroke();
       ctx.fillStyle = ink; ctx.font = "bold 12px Trebuchet MS, sans-serif"; ctx.textAlign = "center";
-      ctx.fillText("스테이지 끝", x + 52, top + 34); ctx.textAlign = "left";
+      ctx.fillText("스테이지 끝", x + finishFlagWidth / 2, finishFlagBannerTop + 30); ctx.textAlign = "left";
     }
     function drawCloud(x, y, s) {
       ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -533,7 +550,7 @@
         line(x + 14, GROUND + 38, x + 57, GROUND + 38, 2, "#777168");
       }
       if ((mode === "playing" || mode === "clearing") && distance >= distanceGoal - 650) {
-        drawFinishFlag(distanceGoal + 420 - camera);
+        drawFinishFlag(finishFlagWorldX - camera);
       }
       if (mode === "ending" || mode === "victory") drawHouse(700, GROUND - 96, 2, true);
     }
@@ -670,7 +687,10 @@
     }
     function drawHUD() {
       roundedRect(18, 14, W - 36, 54, 12, "#fffdf7", ink, 3);
-      for (let i = 0; i < Math.min(difficulty.lives, 10); i++) drawHeart(42 + i * 27, 42, i < lives);
+      const visibleHearts = Math.min(difficulty.lives, 10);
+      for (let i = 0; i < visibleHearts; i++) drawHeart(42 + i * 27, 42, i < lives);
+      ctx.textAlign = "left"; ctx.fillStyle = ink; ctx.font = "bold 13px Trebuchet MS, sans-serif";
+      ctx.fillText("×" + lives, 48 + visibleHearts * 27, 47);
       ctx.textAlign = "center"; ctx.fillStyle = ink; ctx.font = "bold 18px Georgia";
       ctx.fillText("STAGE " + (stage + 1) + " · " + stageNames[stage], W / 2, 37);
       roundedRect(W / 2 - 120, 46, 240, 8, 4, "#ddd8ce", null);
@@ -734,7 +754,7 @@
       if (mode === "title") drawTitle();
       else if (mode === "paused") drawOverlay("잠깐 쉬어 가요!", "P 또는 계속하기 버튼으로 재개", "PAUSED");
       else if (mode === "clearing") drawOverlay("STAGE " + (stage + 1) + " CLEAR!", "목숨 보너스가 더해졌어요  ·  +" + (lives * 500), "다음 스테이지 준비 중…");
-      else if (mode === "gameover") drawOverlay("GAME OVER", (deathReason ? deathReason + " · " : "") + "최종 점수 " + score + "점", "버튼을 눌러 다시 도전!");
+      else if (mode === "gameover") drawOverlay("GAME OVER", "최종 점수 " + score + "점", "버튼을 눌러 다시 도전!");
       else if (mode === "victory") drawOverlay("집에 도착했어요!", "최종 점수  " + score + "점   ·   최고 점수  " + highScore, "다시 하기 버튼으로 한 번 더!");
       // Film grain and a soft vignette are drawn without external assets.
       ctx.globalAlpha = .07; ctx.fillStyle = ink;
