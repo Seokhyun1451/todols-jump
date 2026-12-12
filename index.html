@@ -1063,6 +1063,7 @@
       ctx.save(); ctx.translate(x + obj.w / 2, y + obj.h);
       if (obj.spin > 0 && !obj.shellEjected) ctx.rotate((12 - obj.spin) * 1.7);
       ctx.translate(-obj.w / 2, -obj.h);
+      if (obj.type === "snail") { ctx.translate(obj.w, 0); ctx.scale(-1, 1); }
       if (obj.type === "carrot" || obj.type === "gold") {
         if (obj.type === "gold") { ctx.beginPath(); ctx.arc(obj.w / 2, obj.h / 2, 29 + Math.sin(elapsed * 9) * 2.4, 0, Math.PI * 2); ctx.strokeStyle = gold; ctx.lineWidth = 4; ctx.stroke(); }
         drawCarrot(obj.w / 2, obj.h / 2 - 4, obj.type === "gold");
