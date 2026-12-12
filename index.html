@@ -739,7 +739,7 @@
     }
     function togglePause() {
       if (mode === "playing") mode = "paused";
-      else if (mode === "paused") { mode = "playing"; lastTime = performance.now(); startAudio(); }
+      else if (mode === "paused") { mode = "playing"; lastTime = performance.now(); startAudio(); ui.pause.blur(); }
       updateButtons();
       announce(mode === "paused" ? "일시정지" : "게임을 계속합니다.");
     }
