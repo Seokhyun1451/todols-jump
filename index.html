@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="description" content="토돌이와 함께 달리고 점프하는 흑백 러버호스 스타일 횡스크롤 게임">
+  <title>토돌이의 점프 (Todol's Jump)</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Trebuchet MS", "Malgun Gothic", sans-serif;
+      background: #e8e4da;
+      color: #1a1a1a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background:
+        radial-gradient(ellipse at 50% 35%, #faf8f2 0, #e8e4da 78%),
+        #e8e4da;
+    }
+    main { width: min(100%, 1000px); }
+    h1 {
+      margin: 0 0 10px;
+      text-align: center;
+      font-family: Georgia, "Malgun Gothic", serif;
+      font-size: clamp(1.25rem, 3.5vw, 2rem);
+      letter-spacing: .035em;
+    }
+    .frame {
+      overflow: hidden;
+      border: 5px solid #1a1a1a;
+      border-radius: 12px;
+      background: #f4f1ea;
+      box-shadow: 0 12px 0 #1a1a1a, 0 22px 35px #1a1a1a30;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      justify-content: center;
+      margin: 20px 0 11px;
+    }
+    button {
+      min-height: 42px;
+      border: 2px solid #1a1a1a;
+      border-radius: 8px;
+      padding: 8px 14px;
+      color: #1a1a1a;
+      background: #fffdf7;
+      font: 700 0.95rem/1.1 "Trebuchet MS", "Malgun Gothic", sans-serif;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #1a1a1a;
+      transition: transform .08s ease, box-shadow .08s ease, background .15s ease;
+    }
+    button:hover { background: #f3ead2; }
+    button:active, button[aria-pressed="true"] {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1a1a1a;
+    }
+    button:focus-visible { outline: 3px solid #c47c00; outline-offset: 3px; }
+    .instructions {
+      margin: 0;
+      text-align: center;
+      font-size: clamp(.78rem, 2.4vw, .95rem);
+      line-height: 1.6;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    @media (max-width: 520px) {
+      body { padding: 10px; }
+      .frame { border-width: 3px; border-radius: 8px; }
+      .controls { gap: 7px; margin-top: 15px; }
+      button { min-height: 40px; padding: 7px 10px; font-size: .85rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>토돌이의 점프 <span aria-hidden="true">(TODOL'S JUMP)</span></h1>
+    <div class="frame">
+      <canvas id="game" width="960" height="540" role="img" aria-label="토돌이의 점프 게임 화면">
+        이 게임을 플레이하려면 Canvas를 지원하는 브라우저가 필요합니다.
+      </canvas>
+    </div>
+    <div class="controls" aria-label="게임 조작">
+      <button type="button" class="difficulty" data-difficulty="easy" aria-pressed="false">쉬움 · 10목숨 · 1.0×</button>
+      <button type="button" class="difficulty" data-difficulty="normal" aria-pressed="true">보통 · 8목숨 · 1.25×</button>
+      <button type="button" class="difficulty" data-difficulty="hard" aria-pressed="false">어려움 · 6목숨 · 1.5×</button>
+      <button type="button" id="startButton">게임 시작</button>
+      <button type="button" id="pauseButton" aria-pressed="false">일시정지 (P)</button>
+      <button type="button" id="muteButton" aria-pressed="false">소리 끄기</button>
+    </div>
+    <p class="instructions">SPACE / 위쪽 화살표 / 클릭·터치 : 점프 (길게 누르면 높은 점프) &nbsp;|&nbsp; P : 일시정지</p>
+    <p id="announcer" class="sr-only" aria-live="polite"></p>
+  </main>
+  <script>
+  (() => {
+    "use strict";
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const W = 960, H = 540, GROUND = 438;
+    const ink = "#1A1A1A", paper = "#F4F1EA", gold = "#FFD700", orange = "#FFA500";
+    const announcer = document.getElementById("announcer");
+    const ui = {
+      start: document.getElementById("startButton"),
+      pause: document.getElementById("pauseButton"),
+      mute: document.getElementById("muteButton"),
+      difficulty: [...document.querySelectorAll(".difficulty")]
+    };
+    const levels = [
+      { id: "easy", label: "쉬움", lives: 10, speed: 76, multiplier: 1 },
+      { id: "normal", label: "보통", lives: 8, speed: 76, multiplier: 1.25 },
+      { id: "hard", label: "어려움", lives: 6, speed: 76, multiplier: 1.5 }
+    ];
+    const stageNames = ["동네 놀이터", "정겨운 마을", "활기찬 도시"];
+    const distanceGoal = 3000;
+    let difficulty = levels[1];
+    let mode = "title";
+    let stage = 0, score = 0, lives = difficulty.lives, highScore = readHighScore();
+    let distance = 0, camera = 0, elapsed = 0, lastTime = 0, clearTimer = 0;
+    let invincible = 0, goldTime = 0, hitFlash = 0, frame = 0, jumpHeld = false;
+    let player, objects = [], particles = [], stars = [], shake = 0;
+    let audioContext = null, musicTimer = null, muted = false, audioReady = false, musicStep = 0;
+    let lastPointer = 0;
+
+    function readHighScore() {
+      try { return Number(localStorage.getItem("todolJumpHighScore")) || 0; }
+      catch (_) { return 0; }
+    }
+    function saveHighScore() {
+      if (score <= highScore) return;
+      highScore = score;
+      try { localStorage.setItem("todolJumpHighScore", String(highScore)); } catch (_) {}
+    }
+    function rnd(seed) {
+      let n = seed >>> 0;
+      return () => {
+        n = (n * 1664525 + 1013904223) >>> 0;
+        return n / 4294967296;
+      };
+    }
+    function startAudio() {
+      if (audioReady) return;
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      audioContext = new Audio();
+      audioReady = true;
+      audioContext.resume();
+      musicTimer = window.setInterval(playMusicNote, 190);
+    }
+    function tone(freq, duration, type, volume, endFreq) {
+      if (!audioContext || muted) return;
+      const now = audioContext.currentTime;
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc.type = type || "triangle";
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + duration);
+      gain.gain.setValueAtTime(Math.max(.0001, volume), now);
+      gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+      osc.connect(gain); gain.connect(audioContext.destination);
+      osc.start(now); osc.stop(now + duration);
+    }
+    function playMusicNote() {
+      if (!audioContext || muted || document.hidden) return;
+      const melody = [392, 523, 587, 659, 587, 523, 440, 523, 392, 494, 587, 659, 698, 659, 587, 494];
+      const bass = [131, 131, 165, 165, 175, 175, 147, 147];
+      const step = musicStep++ % melody.length;
+      if (mode === "playing" || mode === "title" || mode === "clearing") {
+        tone(melody[step], .12, "triangle", .025);
+        if (step % 2 === 0) tone(bass[(step / 2) % bass.length], .18, "square", .018);
+        if (step % 4 === 2) tone(melody[step] * 1.25, .08, "triangle", .012);
+      }
+    }
+    function sfx(kind) {
+      if (!audioContext || muted) return;
+      if (kind === "jump") tone(280, .12, "sine", .08, 620);
+      if (kind === "carrot") { tone(620, .1, "triangle", .07, 900); setTimeout(() => tone(850, .12, "triangle", .05, 1120), 75); }
+      if (kind === "gold") { tone(480, .16, "triangle", .08, 960); setTimeout(() => tone(720, .2, "sine", .06, 1320), 95); }
+      if (kind === "hit") tone(190, .28, "sawtooth", .07, 70);
+      if (kind === "stomp") tone(210, .16, "square", .07, 90);
+      if (kind === "clear") { tone(523, .15, "triangle", .06); setTimeout(() => tone(659, .15, "triangle", .06), 110); setTimeout(() => tone(784, .3, "triangle", .07), 230); }
+    }
+    function makePlayer() {
+      return { x: 190, y: GROUND - 74, w: 60, h: 74, vy: 0, onGround: true, run: 0, jumpTime: 0, squash: 0, dead: false };
+    }
+    function resetGame() {
+      stage = 0; score = 0; lives = difficulty.lives; distance = 0; camera = 0;
+      elapsed = 0; clearTimer = 0; invincible = 0; goldTime = 0; hitFlash = 0;
+      particles = []; shake = 0; player = makePlayer(); setupStage();
+      mode = "playing"; startAudio(); announce("게임 시작! " + difficulty.label + " 난이도.");
+      updateButtons();
+    }
+    function setupStage() {
+      distance = 0; camera = 0; objects = [];
+      const random = rnd(2026 + stage * 867 + Math.floor(Math.random() * 999));
+      let x = 520;
+      while (x < distanceGoal + 900) {
+        x += 250 + random() * 270;
+        if (random() < .18) {
+          objects.push({ type: "snail", x, y: GROUND - 28, w: 44, h: 29, phase: random() * 8, squashed: false, dead: false });
+        } else {
+          const roll = random();
+          const type = roll < .35 ? "bush" : roll < .66 ? "rock" : "tree";
+          const size = type === "tree" ? 1 : .72 + random() * .28;
+          objects.push({ type, x, y: GROUND - (type === "tree" ? 102 : type === "rock" ? 39 : 38) * size,
+            w: (type === "tree" ? 70 : type === "rock" ? 48 : 56) * size,
+            h: (type === "tree" ? 102 : type === "rock" ? 39 : 38) * size, size, dead: false, spin: 0 });
+        }
+      }
+      for (let i = 0; i < 12; i++) {
+        const xCarrot = 600 + i * 270 + random() * 150;
+        const isGold = random() < .125;
+        objects.push({ type: isGold ? "gold" : "carrot", x: xCarrot,
+          y: GROUND - 95 - random() * 125, w: 30, h: 38, phase: random() * 7, dead: false });
+      }
+      objects.sort((a, b) => a.x - b.x);
+    }
+    function announce(text) { announcer.textContent = text; }
+    function updateButtons() {
+      ui.pause.textContent = mode === "paused" ? "계속하기" : "일시정지 (P)";
+      ui.pause.setAttribute("aria-pressed", String(mode === "paused"));
+      ui.pause.disabled = !["playing", "paused"].includes(mode);
+      ui.start.textContent = ["gameover", "ending"].includes(mode) ? "다시 하기" : mode === "title" ? "게임 시작" : "처음부터 다시";
+    }
+    function chooseDifficulty(id) {
+      const selected = levels.find(item => item.id === id);
+      if (!selected) return;
+      difficulty = selected;
+      ui.difficulty.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.difficulty === id)));
+      if (mode === "title") { lives = difficulty.lives; }
+      announce(difficulty.label + " 난이도를 선택했습니다.");
+    }
+    function jump() {
+      if (mode === "title") { startAudio(); resetGame(); return; }
+      if (mode === "paused") return;
+      if (mode !== "playing" || !player || !player.onGround) return;
+      player.vy = -425; player.onGround = false; player.jumpTime = 0; jumpHeld = true;
+      sfx("jump");
+    }
+    function togglePause() {
+      if (mode === "playing") mode = "paused";
+      else if (mode === "paused") { mode = "playing"; lastTime = performance.now(); startAudio(); }
+      updateButtons();
+      announce(mode === "paused" ? "일시정지" : "게임을 계속합니다.");
+    }
+    function toggleMute() {
+      muted = !muted;
+      ui.mute.textContent = muted ? "소리 켜기" : "소리 끄기";
+      ui.mute.setAttribute("aria-pressed", String(muted));
+      if (!muted) startAudio();
+      announce(muted ? "소리를 껐습니다." : "소리를 켰습니다.");
+    }
+    ui.difficulty.forEach(button => button.addEventListener("click", () => { startAudio(); chooseDifficulty(button.dataset.difficulty); }));
+    ui.start.addEventListener("click", () => { startAudio(); resetGame(); });
+    ui.pause.addEventListener("click", togglePause);
+    ui.mute.addEventListener("click", toggleMute);
+    window.addEventListener("keydown", event => {
+      if (["Space", "ArrowUp"].includes(event.code)) {
+        event.preventDefault();
+        if (!event.repeat) { startAudio(); jump(); }
+        jumpHeld = true;
+      } else if (event.code === "KeyP" && !event.repeat) {
+        startAudio(); togglePause();
+      } else if (/^Digit[123]$/.test(event.code) && mode === "title") {
+        startAudio(); chooseDifficulty(levels[Number(event.code.slice(-1)) - 1].id);
+      } else if (event.code === "Escape" && mode === "paused") togglePause();
+    });
+    window.addEventListener("keyup", event => {
+      if (["Space", "ArrowUp"].includes(event.code)) jumpHeld = false;
+    });
+    window.addEventListener("pointerup", () => { jumpHeld = false; });
+    window.addEventListener("blur", () => { jumpHeld = false; if (mode === "playing") togglePause(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden && mode === "playing") togglePause(); });
+    canvas.addEventListener("pointerdown", event => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      lastPointer = performance.now();
+      startAudio(); jump();
+    });
+    canvas.addEventListener("pointerup", () => { jumpHeld = false; });
+    canvas.addEventListener("pointercancel", () => { jumpHeld = false; });
+
+    function addParticles(x, y, color, count, speed) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, v = speed * (.35 + Math.random() * .8);
+        particles.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * .25,
+          life: .45 + Math.random() * .55, max: 1, color, r: 2 + Math.random() * 4 });
+      }
+    }
+    function hitPlayer() {
+      if (invincible > 0 || mode !== "playing") return;
+      lives--; invincible = 1.5; hitFlash = .35; shake = 8; player.squash = .2;
+      addParticles(player.x + 30, player.y + 45, "#1A1A1A", 10, 100);
+      sfx("hit");
+      if (lives <= 0) {
+        mode = "gameover"; player.dead = true; player.vy = 0; player.onGround = true;
+        player.y = GROUND - player.h; player.squash = .2; saveHighScore();
+        announce("게임 오버. 최종 점수 " + score + "점.");
+      } else announce("충돌! 남은 목숨 " + lives + "개.");
+      updateButtons();
+    }
+    function clearStage() {
+      mode = "clearing";
+      const bonus = lives * 500;
+      score += bonus; saveHighScore(); clearTimer = 2.5;
+      sfx("clear"); announce("스테이지 " + (stage + 1) + " 클리어. 보너스 " + bonus + "점.");
+    }
+    function update(dt) {
+      elapsed += dt; frame += dt * 12;
+      particles = particles.filter(p => p.life > 0);
+      for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 290 * dt; p.life -= dt; }
+      if (mode === "playing") {
+        const speed = difficulty.speed * difficulty.multiplier * (1 + stage * .08);
+        distance = Math.min(distanceGoal, distance + speed * dt);
+        camera = distance;
+        if (invincible > 0) invincible = Math.max(0, invincible - dt);
+        if (goldTime > 0) { goldTime = Math.max(0, goldTime - dt); invincible = Math.max(invincible, goldTime); }
+        hitFlash = Math.max(0, hitFlash - dt);
+        shake = Math.max(0, shake - dt * 30);
+        player.run += dt * (player.onGround ? 10 : 4);
+        if (!player.onGround) {
+          player.jumpTime += dt;
+          const holdAssist = jumpHeld && player.vy < 0 && player.jumpTime < .24 ? 650 : 0;
+          player.vy += (1050 - holdAssist) * dt;
+          player.y += player.vy * dt;
+          if (player.y + player.h >= GROUND) {
+            player.y = GROUND - player.h; player.vy = 0; player.onGround = true; player.squash = .1;
+            addParticles(player.x + 30, GROUND - 4, "#1A1A1A", 4, 45);
+          }
+        } else player.squash = Math.max(0, player.squash - dt);
+        const px = player.x + 8, py = player.y + 8, pw = player.w - 16, ph = player.h - 10;
+        for (const obj of objects) {
+          if (obj.dead) continue;
+          const sx = obj.x - camera;
+          if (sx < -100 || sx > W + 100) continue;
+          if (obj.type === "snail") obj.x -= 9 * dt;
+          const bob = obj.type === "carrot" || obj.type === "gold" ? Math.sin(elapsed * 4 + obj.phase) * 5 : 0;
+          const ox = sx + obj.w * .12, oy = obj.y + bob + obj.h * .12, ow = obj.w * .76, oh = obj.h * .76;
+          if (px < ox + ow && px + pw > ox && py < oy + oh && py + ph > oy) {
+            if (obj.type === "carrot" || obj.type === "gold") {
+              obj.dead = true;
+              if (obj.type === "gold") {
+                score += 300; goldTime = 7; invincible = 7; sfx("gold");
+                addParticles(sx + obj.w / 2, obj.y, gold, 22, 145);
+              } else { score += 100; sfx("carrot"); addParticles(sx + 14, obj.y + 15, "#E4A84D", 8, 75); }
+              saveHighScore();
+            } else if (obj.type === "snail" && player.vy > 45 && py + ph - 8 < oy + oh * .62) {
+              obj.squashed = true; obj.dead = true; score += 200; player.vy = -310; player.onGround = false;
+              sfx("stomp"); addParticles(sx + obj.w / 2, obj.y + 8, "#1A1A1A", 12, 100); saveHighScore();
+            } else if (goldTime > 0) {
+              obj.dead = true; obj.spin = 12; addParticles(sx + obj.w / 2, obj.y, gold, 12, 120);
+            } else hitPlayer();
+          }
+        }
+        if (distance >= distanceGoal) clearStage();
+      } else if (mode === "clearing") {
+        clearTimer -= dt;
+        if (clearTimer <= 0) {
+          if (stage < 2) {
+            stage++; setupStage(); player = makePlayer(); invincible = .8; mode = "playing";
+            announce("스테이지 " + (stage + 1) + ": " + stageNames[stage]);
+          } else {
+            mode = "ending"; clearTimer = 0; player.dead = false; player.onGround = true;
+            announce("모든 스테이지 클리어! 토돌이가 집으로 돌아갑니다.");
+          }
+          updateButtons();
+        }
+      } else if (mode === "ending") {
+        player.x = Math.min(735, player.x + 95 * dt);
+        player.run += dt * 10; clearTimer += dt;
+        if (clearTimer > 3.2) { mode = "victory"; saveHighScore(); updateButtons(); announce("축하합니다! 최종 점수 " + score + "점."); }
+      } else if (mode === "gameover") {
+        player.run += dt * 2;
+        if (player.squash < .2) player.squash = Math.min(.2, player.squash + dt);
+      }
+      for (const obj of objects) if (obj.spin > 0) { obj.x += 520 * dt; obj.y -= 200 * dt; obj.spin -= dt; }
+    }
+
+    function roundedRect(x, y, w, h, r, fill, stroke, lw) {
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.lineWidth = lw || 4; ctx.strokeStyle = stroke; ctx.stroke(); }
+    }
+    function line(x1, y1, x2, y2, width, color) {
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+      ctx.lineWidth = width; ctx.strokeStyle = color || ink; ctx.lineCap = "round"; ctx.stroke();
+    }
+    function drawHill(x, y, w, h) {
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + w * .5, y - h, x + w, y);
+      ctx.lineTo(x + w, H); ctx.lineTo(x, H); ctx.closePath();
+      ctx.fillStyle = "#e6e1d6"; ctx.fill(); ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.stroke();
+    }
+    function drawCloud(x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.beginPath(); ctx.arc(0, 9, 17, Math.PI, 0); ctx.arc(20, 0, 21, Math.PI, 0);
+      ctx.arc(44, 9, 17, Math.PI, 0); ctx.lineTo(60, 16); ctx.lineTo(-17, 16); ctx.closePath();
+      ctx.fillStyle = "#faf8f2"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.restore();
+    }
+    function drawHouse(x, y, s, city) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = paper; ctx.strokeStyle = ink; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(0, 48); ctx.lineTo(0, 0); ctx.lineTo(50, -38); ctx.lineTo(100, 0); ctx.lineTo(100, 48); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8, 1); ctx.lineTo(50, -46); ctx.lineTo(108, 1); ctx.lineWidth = 7; ctx.stroke();
+      roundedRect(39, 15, 23, 33, 2, "#d4cfc4", ink, 3);
+      roundedRect(12, 10, 18, 18, 2, "#fffdf7", ink, 3); roundedRect(70, 10, 18, 18, 2, "#fffdf7", ink, 3);
+      if (city) { ctx.fillStyle = ink; ctx.font = "bold 12px Georgia"; ctx.fillText("HOME", 44, 11); }
+      ctx.restore();
+    }
+    function drawBackground() {
+      ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
+      const far = camera * .18, mid = camera * .42, near = camera * .78;
+      drawCloud(((100 - far * .4) % 1150 + 1150) % 1150 - 100, 95, 1);
+      drawCloud(((670 - far * .3) % 1250 + 1250) % 1250 - 140, 135, .72);
+      drawHill(-180 - far % 700, 345, 560, 110); drawHill(300 - far % 800, 345, 680, 145);
+      if (stage === 0) {
+        // Distant playground silhouettes.
+        for (let i = -1; i < 5; i++) {
+          const x = i * 285 - mid % 285;
+          line(x + 170, 260, x + 170, 338, 5); line(x + 220, 260, x + 220, 338, 5); line(x + 170, 260, x + 220, 260, 5);
+          line(x + 183, 274, x + 190, 310, 3); line(x + 207, 274, x + 200, 310, 3);
+          line(x + 330, 330, x + 390, 330, 6); line(x + 360, 326, x + 360, 292, 5);
+          line(x + 360, 292, x + 405, 292, 5); line(x + 405, 292, x + 405, 330, 5);
+          line(x + 12, 330, x + 92, 330, 5); line(x + 25, 318, x + 80, 339, 5);
+        }
+      } else if (stage === 1) {
+        for (let i = -1; i < 5; i++) drawHouse(i * 245 - mid % 245, 326, .7, false);
+        for (let i = -1; i < 6; i++) {
+          const x = i * 190 - near % 190;
+          line(x + 55, 260, x + 55, 349, 5); line(x + 36, 272, x + 55, 245, 4); line(x + 55, 245, x + 74, 272, 4);
+          roundedRect(x + 97, 309, 28, 38, 4, "#e5dfd4", ink, 3);
+        }
+      } else {
+        for (let i = -1; i < 7; i++) {
+          const x = i * 172 - mid % 172, height = 100 + ((i + 2) % 3) * 42;
+          ctx.fillStyle = "#e3ded3"; ctx.fillRect(x, 340 - height, 112, height);
+          ctx.strokeStyle = ink; ctx.lineWidth = 3; ctx.strokeRect(x, 340 - height, 112, height);
+          for (let wx = x + 14; wx < x + 100; wx += 27)
+            for (let wy = 354 - height; wy < 328; wy += 28) { ctx.fillStyle = paper; ctx.fillRect(wx, wy, 11, 12); ctx.strokeRect(wx, wy, 11, 12); }
+        }
+        for (let i = -1; i < 4; i++) {
+          const x = i * 330 - near % 330;
+          ctx.fillStyle = "#c8c2b8"; ctx.fillRect(x + 40, 350, 28, 88); ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(x + 40, 350, 28, 88);
+          line(x - 80, 350, x + 140, 350, 8);
+          if (i % 2 === 0) { line(x + 255, 305, x + 255, 345, 4); roundedRect(x + 246, 317, 18, 28, 3, "#e5dfd4", ink, 3); }
+        }
+        for (let i = -1; i < 8; i++) {
+          const x = i * 80 - near % 80;
+          line(x, 397, x + 42, 397, 3); line(x, 409, x + 42, 409, 3); line(x, 421, x + 42, 421, 3);
+        }
+      }
+      ctx.fillStyle = "#d9d3c8"; ctx.fillRect(0, GROUND, W, H - GROUND);
+      ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, GROUND); ctx.lineTo(W, GROUND); ctx.stroke();
+      for (let i = -1; i < 15; i++) {
+        const x = i * 86 - near % 86;
+        line(x, GROUND + 24, x + 37, GROUND + 24, 2, "#777168");
+        line(x + 14, GROUND + 38, x + 57, GROUND + 38, 2, "#777168");
+      }
+      if (mode === "ending" || mode === "victory") drawHouse(770, 390, 1.1, true);
+    }
+    function drawCarrot(x, y, isGold) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(elapsed * 2.2 + x) * .1);
+      ctx.fillStyle = isGold ? gold : "#e4a84d"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-10, -5); ctx.quadraticCurveTo(-14, 6, 0, 20); ctx.quadraticCurveTo(10, 5, 10, -5); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-4, -4); ctx.quadraticCurveTo(-13, -16, -17, -10); ctx.moveTo(0, -5); ctx.quadraticCurveTo(-2, -18, 3, -18); ctx.moveTo(4, -4); ctx.quadraticCurveTo(9, -15, 14, -11); ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
+    }
+    function drawObject(obj) {
+      if (obj.dead && obj.spin <= 0) return;
+      const x = obj.x - camera, y = obj.y + ((obj.type === "carrot" || obj.type === "gold") ? Math.sin(elapsed * 4 + obj.phase) * 5 : 0);
+      if (x < -120 || x > W + 120) return;
+      ctx.save(); ctx.translate(x + obj.w / 2, y + obj.h);
+      if (obj.spin > 0) ctx.rotate((12 - obj.spin) * 1.7);
+      ctx.translate(-obj.w / 2, -obj.h);
+      if (obj.type === "carrot" || obj.type === "gold") {
+        if (obj.type === "gold") { ctx.beginPath(); ctx.arc(obj.w / 2, obj.h / 2, 27 + Math.sin(elapsed * 9) * 3, 0, Math.PI * 2); ctx.strokeStyle = gold; ctx.lineWidth = 3; ctx.stroke(); }
+        drawCarrot(obj.w / 2, obj.h / 2 - 4, obj.type === "gold");
+      } else if (obj.type === "rock") {
+        ctx.fillStyle = "#8f8a82"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(3, obj.h); ctx.quadraticCurveTo(-2, obj.h * .45, obj.w * .22, obj.h * .28);
+        ctx.quadraticCurveTo(obj.w * .55, -4, obj.w * .82, obj.h * .27); ctx.quadraticCurveTo(obj.w + 5, obj.h * .5, obj.w - 2, obj.h); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(obj.w * .34, obj.h * .42); ctx.lineTo(obj.w * .47, obj.h * .29); ctx.lineWidth = 2; ctx.stroke();
+      } else if (obj.type === "bush") {
+        ctx.fillStyle = "#b8b2a7"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(obj.w * .28, obj.h * .68, obj.h * .36, Math.PI, 0); ctx.arc(obj.w * .55, obj.h * .53, obj.h * .48, Math.PI, 0); ctx.arc(obj.w * .8, obj.h * .68, obj.h * .34, Math.PI, 0); ctx.lineTo(obj.w, obj.h); ctx.lineTo(0, obj.h); ctx.closePath(); ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(obj.w * (.3 + i * .2), obj.h * .62, 2.5, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill(); }
+      } else if (obj.type === "tree") {
+        ctx.fillStyle = "#8b857b"; ctx.strokeStyle = ink; ctx.lineWidth = 4;
+        ctx.fillRect(obj.w * .42, obj.h * .55, obj.w * .17, obj.h * .45); ctx.strokeRect(obj.w * .42, obj.h * .55, obj.w * .17, obj.h * .45);
+        ctx.beginPath(); ctx.arc(obj.w * .5, obj.h * .32, obj.w * .38, 0, Math.PI * 2); ctx.fillStyle = "#d6d1c6"; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(obj.w * .25, obj.h * .42, obj.w * .23, 0, Math.PI * 2); ctx.arc(obj.w * .75, obj.h * .4, obj.w * .24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (obj.type === "snail") {
+        if (obj.squashed) ctx.scale(1.3, .45);
+        ctx.fillStyle = "#ddd8ce"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.ellipse(obj.w * .5, obj.h * .73, obj.w * .47, obj.h * .23, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(obj.w * .42, obj.h * .47, obj.h * .4, Math.PI, Math.PI * 2); ctx.lineTo(obj.w * .82, obj.h * .55); ctx.closePath(); ctx.fillStyle = "#bdb7ad"; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(obj.w * .42, obj.h * .46, 5, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.stroke();
+        const wobble = Math.sin(elapsed * 7 + obj.phase) * 3;
+        line(obj.w * .78, obj.h * .56, obj.w * .84, obj.h * .22 + wobble, 2);
+        line(obj.w * .91, obj.h * .57, obj.w * .97, obj.h * .25 - wobble, 2);
+        ctx.beginPath(); ctx.arc(obj.w * .84, obj.h * .2 + wobble, 2, 0, Math.PI * 2); ctx.fillStyle = ink; ctx.fill();
+        ctx.beginPath(); ctx.arc(obj.w * .97, obj.h * .23 - wobble, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+    function drawPlayer() {
+      if (!player) return;
+      const running = Math.sin(player.run), airborne = !player.onGround;
+      const blinkGold = goldTime > 0 && goldTime < 2 && Math.floor(elapsed * 12) % 2 === 0;
+      if (goldTime > 0 && !blinkGold) {
+        ctx.save(); ctx.globalAlpha = .3 + Math.sin(elapsed * 10) * .08;
+        ctx.beginPath(); ctx.ellipse(player.x + 31, player.y + 39, 48, 57, 0, 0, Math.PI * 2);
+        ctx.fillStyle = gold; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = orange; ctx.stroke(); ctx.restore();
+      }
+      if (invincible > 0 && goldTime <= 0 && Math.floor(elapsed * 16) % 2 === 0) ctx.globalAlpha = .5;
+      const squash = player.squash;
+      ctx.save(); ctx.translate(player.x + 30, player.y + player.h);
+      ctx.scale(1 + squash * .7, 1 - squash * 1.8);
+      ctx.translate(-30, -player.h);
+      // Ears bend back while running and stream upward during a jump.
+      const earFlap = airborne ? (player.vy < 0 ? -9 : 12) : Math.sin(player.run * .5) * 5;
+      ctx.fillStyle = "#fffdf7"; ctx.strokeStyle = ink; ctx.lineWidth = 5; ctx.lineJoin = "round";
+      ctx.beginPath(); ctx.moveTo(20, 23); ctx.quadraticCurveTo(5, -12 + earFlap, 15, -29 + earFlap); ctx.quadraticCurveTo(30, -25 + earFlap, 31, 22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(34, 20); ctx.quadraticCurveTo(37, -20 + earFlap, 53, -32 + earFlap); ctx.quadraticCurveTo(62, -17 + earFlap, 45, 28); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(32, 32, 27, 29, -.05, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Large pie eyes.
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(22, 29, 10, 13, -.15, 0, Math.PI * 2); ctx.ellipse(42, 29, 10, 13, .15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.ellipse(25, 31, 4.5, 7, 0, 0, Math.PI * 2); ctx.ellipse(39, 31, 4.5, 7, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(33, 42, 3.3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(33, 48, 7, .12, Math.PI - .12); ctx.lineWidth = 2.5; ctx.stroke();
+      // Shorts, buttons, gloves and flexible legs.
+      ctx.fillStyle = ink; ctx.beginPath(); ctx.roundRect(15, 52, 35, 18, [2, 2, 7, 7]); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = paper; ctx.beginPath(); ctx.arc(28, 57, 2.2, 0, Math.PI * 2); ctx.arc(38, 57, 2.2, 0, Math.PI * 2); ctx.fill();
+      const leg = airborne ? 3 : running * 8;
+      line(24, 68, 20 + leg, 77, 5); line(42, 68, 45 - leg, 77, 5);
+      ctx.fillStyle = "#fffdf7"; ctx.strokeStyle = ink; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(16 + leg, 77, 11, 6, -.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(48 - leg, 77, 11, 6, .15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(9, 53 + running * 2, 8, 6, -.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(55, 53 - running * 2, 8, 6, .5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore(); ctx.globalAlpha = 1;
+    }
+    function drawHeart(x, y, filled) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(.75, .75);
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.bezierCurveTo(-27, -8, -15, -25, 0, -12); ctx.bezierCurveTo(15, -25, 27, -8, 0, 8);
+      ctx.fillStyle = filled ? ink : paper; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = ink; ctx.stroke(); ctx.restore();
+    }
+    function drawHUD() {
+      roundedRect(18, 14, W - 36, 54, 12, "#fffdf7", ink, 3);
+      for (let i = 0; i < Math.min(difficulty.lives, 10); i++) drawHeart(42 + i * 27, 42, i < lives);
+      ctx.textAlign = "center"; ctx.fillStyle = ink; ctx.font = "bold 18px Georgia";
+      ctx.fillText("STAGE " + (stage + 1) + " · " + stageNames[stage], W / 2, 37);
+      roundedRect(W / 2 - 120, 46, 240, 8, 4, "#ddd8ce", null);
+      roundedRect(W / 2 - 120, 46, 240 * Math.min(1, distance / distanceGoal), 8, 4, ink, null);
+      ctx.textAlign = "right"; ctx.font = "bold 13px Trebuchet MS, sans-serif";
+      ctx.fillText("SCORE  " + String(score).padStart(6, "0"), W - 40, 34);
+      ctx.fillStyle = "#625e57"; ctx.font = "12px Trebuchet MS, sans-serif";
+      ctx.fillText("BEST  " + String(highScore).padStart(6, "0"), W - 40, 53);
+      ctx.textAlign = "left";
+    }
+    function drawOverlay(title, subtitle, buttonText) {
+      ctx.fillStyle = "#1a1a1a99"; ctx.fillRect(0, 0, W, H);
+      roundedRect(194, 146, 572, 248, 20, "#fffdf7", ink, 5);
+      ctx.fillStyle = ink; ctx.textAlign = "center";
+      ctx.font = "bold 39px Georgia, 'Malgun Gothic', serif"; ctx.fillText(title, W / 2, 210);
+      ctx.font = "bold 20px Trebuchet MS, sans-serif"; ctx.fillText(subtitle, W / 2, 260);
+      roundedRect(330, 292, 300, 58, 12, paper, ink, 4);
+      ctx.fillStyle = ink;
+      ctx.font = "bold 18px Trebuchet MS, sans-serif"; ctx.fillText(buttonText, W / 2, 328);
+      ctx.textAlign = "left";
+    }
+    function drawTitle() {
+      drawOverlay("토돌이의 점프", "TODOL'S JUMP", "아래 버튼 또는 SPACE로 시작");
+      ctx.textAlign = "center"; ctx.font = "bold 19px Trebuchet MS, sans-serif";
+      ctx.fillText("난이도 선택   1 쉬움  ·  2 보통  ·  3 어려움", W / 2, 377);
+      ctx.font = "15px Trebuchet MS, sans-serif"; ctx.fillText("당근을 모으고 달팽이를 밟아 집까지 달려가요!", W / 2, 414);
+      ctx.textAlign = "left";
+    }
+    function drawStars() {
+      if (!player || mode !== "gameover") return;
+      for (let i = 0; i < 3; i++) {
+        const a = elapsed * 3 + i * Math.PI * 2 / 3;
+        ctx.save(); ctx.translate(player.x + 30 + Math.cos(a) * 35, player.y + 7 + Math.sin(a) * 12);
+        ctx.rotate(a); ctx.fillStyle = "#777168"; ctx.font = "bold 22px Georgia"; ctx.fillText("★", -8, 8); ctx.restore();
+      }
+    }
+    function render() {
+      ctx.save();
+      if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake);
+      drawBackground();
+      for (const obj of objects) drawObject(obj);
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.max); ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x - camera, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (player) drawPlayer();
+      drawStars();
+      if (mode !== "title") drawHUD();
+      if (mode === "title") drawTitle();
+      else if (mode === "paused") drawOverlay("잠깐 쉬어 가요!", "P 또는 계속하기 버튼으로 재개", "PAUSED");
+      else if (mode === "clearing") drawOverlay("STAGE " + (stage + 1) + " CLEAR!", "목숨 보너스가 더해졌어요  ·  +" + (lives * 500), "다음 스테이지 준비 중…");
+      else if (mode === "gameover") drawOverlay("GAME OVER", "최종 점수  " + score + "점", "버튼을 눌러 다시 도전!");
+      else if (mode === "victory") drawOverlay("집에 도착했어요!", "최종 점수  " + score + "점   ·   최고 점수  " + highScore, "다시 하기 버튼으로 한 번 더!");
+      // Film grain and a soft vignette are drawn without external assets.
+      ctx.globalAlpha = .07; ctx.fillStyle = ink;
+      for (let i = 0; i < 75; i++) {
+        const gx = (i * 127 + Math.floor(elapsed * 31)) % W, gy = (i * 71 + Math.floor(elapsed * 19)) % H;
+        ctx.fillRect(gx, gy, i % 4 === 0 ? 2 : 1, 1);
+      }
+      ctx.globalAlpha = 1;
+      const vignette = ctx.createRadialGradient(W / 2, H / 2, 180, W / 2, H / 2, 570);
+      vignette.addColorStop(0, "transparent"); vignette.addColorStop(1, "#1a1a1a24");
+      ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+    function loop(now) {
+      const dt = Math.min(.035, (now - (lastTime || now)) / 1000);
+      lastTime = now;
+      if (mode !== "paused") update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+    updateButtons();
+    requestAnimationFrame(loop);
+  })();
+  </script>
+</body>
+</html>
