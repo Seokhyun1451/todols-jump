@@ -147,6 +147,17 @@
       .menu-controls button { min-height: 31px; padding: 4px 5px; font-size: clamp(9px, 2.3vw, 12px); line-height: 1.05; }
       #startButton { min-height: 34px; }
     }
+    @media (orientation: landscape) and (max-height: 500px) {
+      body {
+        place-items: start center;
+        padding: max(4px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom));
+      }
+      main { width: min(100%, calc((100svh - 110px) * 1.7778)); margin-inline: auto; }
+      h1 { margin-bottom: 4px; font-size: clamp(.95rem, 3vw, 1.3rem); }
+      .controls { gap: 6px; margin: 8px 0 4px; }
+      button { min-height: 32px; padding: 5px 8px; font-size: .78rem; }
+      .instructions { font-size: .72rem; line-height: 1.2; }
+    }
     .leaderboard-panel {
       max-width: 680px;
       margin: 12px auto;
