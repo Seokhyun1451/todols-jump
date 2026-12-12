@@ -2,28 +2,37 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="theme-color" content="#f0e8ff">
   <meta name="description" content="토돌이와 함께 달리고 점프하는 컬러 횡스크롤 게임">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="application-name" content="토돌이의 점프">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="토돌이의 점프">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22%3E%3Crect width=%22192%22 height=%22192%22 rx=%2240%22 fill=%22%23dcccf3%22/%3E%3Cpath d=%22M65 82C47 63 47 17 64 14c17-3 26 44 29 66m34 1c-1-26 11-65 28-62 17 4 7 50-3 69%22 fill=%22%23fffaf0%22 stroke=%22%2330243d%22 stroke-width=%227%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M63 63c-7-15-8-35-2-37 8-2 15 21 18 39m45 1c2-17 10-37 17-35 7 2 2 23-3 39%22 fill=%22%23efb4c7%22/%3E%3Cellipse cx=%2296%22 cy=%22104%22 rx=%2254%22 ry=%2247%22 fill=%22%23fffaf0%22 stroke=%22%2330243d%22 stroke-width=%227%22/%3E%3Cellipse cx=%2277%22 cy=%2297%22 rx=%226%22 ry=%229%22 fill=%22%2330243d%22/%3E%3Cellipse cx=%22115%22 cy=%2297%22 rx=%226%22 ry=%229%22 fill=%22%2330243d%22/%3E%3Cellipse cx=%2296%22 cy=%22113%22 rx=%2217%22 ry=%2212%22 fill=%22white%22/%3E%3Cpath d=%22m91 108 5-4 5 4-5 5zM96 113c-2 5-7 6-10 3m10-3c2 5 7 6 10 3%22 fill=%22%23ed8ca4%22 stroke=%22%2330243d%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M57 151q0-15 17-15h44q17 0 17 15v27H57z%22 fill=%22%237651aa%22 stroke=%22%2330243d%22 stroke-width=%227%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2283%22 cy=%22154%22 r=%225%22 fill=%22%23fffaf0%22/%3E%3Ccircle cx=%22109%22 cy=%22154%22 r=%225%22 fill=%22%23fffaf0%22/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 192 192%22%3E%3Crect width=%22192%22 height=%22192%22 rx=%2240%22 fill=%22%23dcccf3%22/%3E%3Cpath d=%22M65 82C47 63 47 17 64 14c17-3 26 44 29 66m34 1c-1-26 11-65 28-62 17 4 7 50-3 69%22 fill=%22%23fffaf0%22 stroke=%22%2330243d%22 stroke-width=%227%22 stroke-linecap=%22round%22/%3E%3Cpath d=%22M63 63c-7-15-8-35-2-37 8-2 15 21 18 39m45 1c2-17 10-37 17-35 7 2 2 23-3 39%22 fill=%22%23efb4c7%22/%3E%3Cellipse cx=%2296%22 cy=%22104%22 rx=%2254%22 ry=%2247%22 fill=%22%23fffaf0%22 stroke=%22%2330243d%22 stroke-width=%227%22/%3E%3Cellipse cx=%2277%22 cy=%2297%22 rx=%226%22 ry=%229%22 fill=%22%2330243d%22/%3E%3Cellipse cx=%22115%22 cy=%2297%22 rx=%226%22 ry=%229%22 fill=%22%2330243d%22/%3E%3Cellipse cx=%2296%22 cy=%22113%22 rx=%2217%22 ry=%2212%22 fill=%22white%22/%3E%3Cpath d=%22m91 108 5-4 5 4-5 5zM96 113c-2 5-7 6-10 3m10-3c2 5 7 6 10 3%22 fill=%22%23ed8ca4%22 stroke=%22%2330243d%22 stroke-width=%222%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M57 151q0-15 17-15h44q17 0 17 15v27H57z%22 fill=%22%237651aa%22 stroke=%22%2330243d%22 stroke-width=%227%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2283%22 cy=%22154%22 r=%225%22 fill=%22%23fffaf0%22/%3E%3Ccircle cx=%22109%22 cy=%22154%22 r=%225%22 fill=%22%23fffaf0%22/%3E%3C/svg%3E">
   <title>토돌이의 점프 (Todol's Jump)</title>
   <style>
     :root {
+      --app-height: 100vh;
       color-scheme: light;
       font-family: "Trebuchet MS", "Malgun Gothic", sans-serif;
       background: #e9e1f3;
       color: #30243d;
+    }
+    @supports (height: 100dvh) {
+      :root { --app-height: 100dvh; }
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
       min-height: 100svh;
+      min-height: var(--app-height, 100vh);
       display: grid;
       place-items: center;
       padding: 18px;
@@ -97,6 +106,15 @@
       justify-content: center;
       margin: 20px 0 11px;
     }
+    .device-help {
+      max-width: 760px;
+      margin: 8px auto;
+      padding: 0 8px;
+      text-align: center;
+      font-size: .82rem;
+      line-height: 1.5;
+    }
+    .device-help[hidden] { display: none; }
     [hidden] { display: none !important; }
     button {
       min-height: 42px;
@@ -136,9 +154,13 @@
     @media (max-width: 520px) {
       body {
         place-items: start center;
-        padding: max(8px, env(safe-area-inset-top)) 8px max(16px, env(safe-area-inset-bottom));
+        padding:
+          max(8px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(16px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
       }
-      main { width: min(84%, calc((100svh - 260px) * 1.7778)); margin-inline: auto; }
+      main { width: min(84%, max(0px, calc((var(--app-height, 100vh) - 260px) * 1.7778))); margin-inline: auto; }
       h1 { margin-bottom: 7px; font-size: clamp(1rem, 5vw, 1.35rem); }
       .frame { border-width: 3px; border-radius: 8px; }
       .controls { gap: 7px; margin-top: 15px; }
@@ -150,13 +172,18 @@
     @media (orientation: landscape) and (max-height: 500px) {
       body {
         place-items: start center;
-        padding: max(4px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom));
+        padding:
+          max(4px, env(safe-area-inset-top))
+          max(8px, env(safe-area-inset-right))
+          max(6px, env(safe-area-inset-bottom))
+          max(8px, env(safe-area-inset-left));
       }
-      main { width: min(100%, calc((100svh - 110px) * 1.7778)); margin-inline: auto; }
+      main { width: min(100%, max(0px, calc((var(--app-height, 100vh) - 145px) * 1.7778))); margin-inline: auto; }
       h1 { margin-bottom: 4px; font-size: clamp(.95rem, 3vw, 1.3rem); }
       .controls { gap: 6px; margin: 8px 0 4px; }
       button { min-height: 32px; padding: 5px 8px; font-size: .78rem; }
       .instructions { font-size: .72rem; line-height: 1.2; }
+      .device-help { margin: 4px auto; font-size: .7rem; line-height: 1.25; }
     }
     .leaderboard-panel {
       max-width: 680px;
@@ -195,6 +222,9 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
+    @media (display-mode: standalone) {
+      #installButton, #pwaGuidance { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -221,7 +251,13 @@
       <button type="button" id="retryStageButton" hidden>현재 스테이지 다시 시작</button>
       <button type="button" id="pauseButton" aria-pressed="false">일시정지 (P)</button>
       <button type="button" id="muteButton" aria-pressed="false">소리 끄기</button>
+      <button type="button" id="orientationButton">가로 모드 잠금</button>
+      <button type="button" id="fullscreenButton" aria-pressed="false">몰입 모드 켜기</button>
+      <button type="button" id="installButton">앱 설치</button>
     </div>
+    <p id="pwaGuidance" class="device-help">일반 Chrome 탭의 주소창은 웹페이지가 숨길 수 없습니다. 주소창 없이 사용하려면 Chrome 메뉴에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요.</p>
+    <p id="orientationGuidance" class="device-help" role="status" hidden></p>
+    <p id="fullscreenGuidance" class="device-help" role="status" hidden></p>
     <section id="leaderboardPanel" class="leaderboard-panel" aria-label="난이도별 최고 점수" hidden></section>
     <dialog id="scoreDialog" aria-labelledby="scoreDialogTitle">
       <form id="scoreForm">
@@ -260,8 +296,111 @@
       scoreName: document.getElementById("scoreName"),
       scoreForm: document.getElementById("scoreForm"),
       skipScore: document.getElementById("skipScoreButton"),
+      orientation: document.getElementById("orientationButton"),
+      fullscreen: document.getElementById("fullscreenButton"),
+      install: document.getElementById("installButton"),
+      pwaGuidance: document.getElementById("pwaGuidance"),
+      orientationGuidance: document.getElementById("orientationGuidance"),
+      fullscreenGuidance: document.getElementById("fullscreenGuidance"),
       difficulty: [...document.querySelectorAll(".difficulty")]
     };
+    let installPrompt = null;
+    let appInstalled = false;
+    function isStandalone() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+    function updateViewportHeight() {
+      const height = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      document.documentElement.style.setProperty("--app-height", height + "px");
+    }
+    function syncStandaloneState() {
+      const standalone = isStandalone() || appInstalled;
+      ui.install.hidden = standalone;
+      ui.pwaGuidance.hidden = standalone;
+      if (standalone) document.documentElement.classList.add("standalone");
+      else document.documentElement.classList.remove("standalone");
+    }
+    function updateFullscreenButton() {
+      const active = Boolean(document.fullscreenElement);
+      ui.fullscreen.textContent = active ? "몰입 모드 끄기" : "몰입 모드 켜기";
+      ui.fullscreen.setAttribute("aria-pressed", String(active));
+    }
+    async function requestLandscape() {
+      const orientation = window.screen.orientation;
+      if (orientation && typeof orientation.lock === "function") {
+        try {
+          await orientation.lock("landscape");
+          ui.orientationGuidance.textContent = "가로 방향으로 고정했습니다. 자동 회전을 해제하려면 기기를 세로로 돌리세요.";
+          ui.orientationGuidance.hidden = false;
+          announce("화면을 가로 방향으로 고정했습니다.");
+          return;
+        } catch (error) {
+          console.info("Landscape orientation lock is unavailable in this browsing mode:", error);
+        }
+      }
+      ui.orientationGuidance.textContent = "이 브라우저에서는 가로 고정을 지원하지 않습니다. 기기 설정에서 자동 회전을 켜고 휴대전화를 가로로 돌려 주세요. 설치한 앱은 가로 방향으로 실행됩니다.";
+      ui.orientationGuidance.hidden = false;
+      announce("자동 회전을 켜고 기기를 가로로 돌려 주세요.");
+    }
+    async function toggleFullscreen() {
+      ui.fullscreenGuidance.hidden = true;
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+        else throw new Error("Fullscreen API is unavailable.");
+      } catch (error) {
+        ui.fullscreenGuidance.textContent = "이 브라우저에서는 몰입 모드를 사용할 수 없습니다. 주소창 없이 이용하려면 앱을 홈 화면에 설치해 주세요.";
+        ui.fullscreenGuidance.hidden = false;
+        console.info("Fullscreen mode is unavailable:", error);
+      }
+      updateFullscreenButton();
+    }
+    ui.orientation.addEventListener("click", requestLandscape);
+    ui.fullscreen.addEventListener("click", toggleFullscreen);
+    ui.install.addEventListener("click", async () => {
+      if (!installPrompt) {
+        ui.pwaGuidance.textContent = "Chrome 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요. 설치 후 홈 화면 아이콘으로 실행하면 주소창 없이 열립니다.";
+        ui.pwaGuidance.hidden = false;
+        return;
+      }
+      const prompt = installPrompt;
+      installPrompt = null;
+      try {
+        await prompt.prompt();
+        const choice = await prompt.userChoice;
+        if (choice.outcome === "accepted") {
+          ui.pwaGuidance.textContent = "설치가 시작되었습니다. 설치 후 홈 화면 아이콘으로 실행해 주세요.";
+        } else {
+          ui.pwaGuidance.textContent = "설치를 취소했습니다. 원할 때 Chrome 메뉴(⋮)에서 ‘앱 설치’를 선택할 수 있습니다.";
+        }
+      } catch (error) {
+        ui.pwaGuidance.textContent = "설치 창을 열지 못했습니다. Chrome 메뉴(⋮)에서 ‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요.";
+        console.warn("The app install prompt could not be opened:", error);
+      }
+      ui.pwaGuidance.hidden = false;
+    });
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      installPrompt = event;
+      syncStandaloneState();
+    });
+    window.addEventListener("appinstalled", () => {
+      appInstalled = true;
+      installPrompt = null;
+      syncStandaloneState();
+    });
+    document.addEventListener("fullscreenchange", updateFullscreenButton);
+    window.addEventListener("resize", updateViewportHeight, { passive: true });
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", updateViewportHeight, { passive: true });
+    if (window.screen.orientation && typeof window.screen.orientation.addEventListener === "function") {
+      window.screen.orientation.addEventListener("change", updateViewportHeight);
+    }
+    updateViewportHeight();
+    syncStandaloneState();
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+      navigator.serviceWorker.register("./service-worker.js", { scope: "./" })
+        .catch(error => console.warn("The game could not register its offline app shell:", error));
+    }
     const levels = [
       { id: "easy", label: "쉬움", lives: 10, speed: 190, multiplier: 1 },
       { id: "normal", label: "보통", lives: 8, speed: 190, multiplier: 1.25 },
